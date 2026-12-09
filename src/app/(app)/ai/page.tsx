@@ -1,0 +1,31 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+
+import { AiChat } from "@/components/ai-chat";
+import { Skeleton } from "@/components/ui/skeleton";
+import { greeting } from "@/lib/format";
+import { createClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "AI | Everwyn" };
+
+export default function AiPage() {
+  return (
+    <Suspense fallback={<Skeleton className="h-[40rem] w-full" />}>
+      <Ai />
+    </Suspense>
+  );
+}
+
+async function Ai() {
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getClaims();
+  if (!auth) redirect("/login");
+
+  return (
+    <div className="grid gap-4">
+      <h1 className="text-xl font-medium">AI</h1>
+      <AiChat welcome={greeting(new Date())} />
+    </div>
+  );
+}
