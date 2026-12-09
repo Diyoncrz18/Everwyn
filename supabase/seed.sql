@@ -1,0 +1,50 @@
+-- Local development only: demo account with sample data.
+-- Email: demo@everwyn.test, password: everwyn-demo
+with demo as (
+  insert into auth.users (
+    instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+    confirmation_token, recovery_token, email_change, email_change_token_new
+  ) values (
+    '00000000-0000-0000-0000-000000000000', gen_random_uuid(), 'authenticated', 'authenticated',
+    'demo@everwyn.test', extensions.crypt('everwyn-demo', extensions.gen_salt('bf')), now(),
+    '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', ''
+  )
+  returning id, email
+)
+insert into auth.identities (user_id, provider_id, provider, identity_data, created_at, updated_at)
+select id, id::text, 'email', jsonb_build_object('sub', id::text, 'email', email), now(), now()
+from demo;
+
+insert into public.transactions (user_id, type, amount, category, occurred_on)
+select u.id, t.type, t.amount, t.category, current_date - t.days_ago
+from auth.users u
+cross join (values
+  ('income', 8500000, 'Gaji', 27), ('income', 2750000, 'Proyek lepas', 16),
+  ('income', 1200000, 'Proyek lepas', 5), ('income', 9400000, 'Gaji', 45),
+  ('expense', 1800000, 'Sewa', 26), ('expense', 350000, 'Belanja', 22),
+  ('expense', 640000, 'Tagihan', 18), ('expense', 225000, 'Transportasi', 13),
+  ('expense', 980000, 'Peralatan', 9), ('expense', 410000, 'Belanja', 4),
+  ('expense', 150000, 'Makan', 1), ('expense', 5200000, 'Sewa', 40)
+) as t (type, amount, category, days_ago)
+where u.email = 'demo@everwyn.test';
+
+insert into public.meetings (user_id, title, starts_at, ends_at, location)
+select u.id, m.title, m.starts_at, m.starts_at + interval '1 hour', m.location
+from auth.users u
+cross join (values
+  ('Kickoff desain aplikasi', now() + interval '1 day 3 hours', 'Google Meet'),
+  ('Review progres mingguan', now() + interval '3 days', 'Kantor klien'),
+  ('Diskusi rencana kuartal depan', now() + interval '9 days', null)
+) as m (title, starts_at, location)
+where u.email = 'demo@everwyn.test';
+
+insert into public.projects (user_id, name, status, due_date)
+select u.id, p.name, p.status, current_date + p.due_in
+from auth.users u
+cross join (values
+  ('Aplikasi kasir', 'active', 12), ('Website portofolio', 'active', -2),
+  ('Integrasi pembayaran', 'on_hold', 30), ('Riset produk baru', 'planned', null),
+  ('Landing page klien', 'done', -10)
+) as p (name, status, due_in)
+where u.email = 'demo@everwyn.test';
