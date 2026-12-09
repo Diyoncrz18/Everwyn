@@ -1,0 +1,97 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import {
+  cashflowStart,
+  groupDays,
+  parseMonth,
+  parsePeriod,
+  percentChange,
+  segmentAt,
+  summarizeCashflow,
+  topCategories,
+} from "./cashflow.ts";
+import { addMonths } from "./dates.ts";
+
+const row = (occurred_on: string, income: number, expense: number) => ({
+  occurred_on,
+  income,
+  expense,
+  transaction_count: 1,
+});
+
+test("splits the last 30 days from the 30 before, across months", () => {
+  const result = summarizeCashflow(
+    [
+      row("2026-03-01", 100, 40),
+      row("2026-01-31", 50, 0),
+      row("2026-01-30", 10, 30),
+    ],
+    "2026-03-01",
+    30,
+  );
+
+  assert.equal(result.days.length, 30);
+  assert.equal(result.days[0].date, "2026-01-31");
+  assert.equal(result.days.at(-1)?.date, "2026-03-01");
+  assert.deepEqual(result.current, {
+    income: 150,
+    expense: 40,
+    net: 110,
+    count: 2,
+  });
+  assert.equal(result.previous.net, -20);
+  assert.equal(cashflowStart("2026-03-01", 30), "2026-01-01");
+});
+
+test("percent change handles zero and negative starting points", () => {
+  assert.equal(percentChange(150, 100), 50);
+  assert.equal(percentChange(10, -20), 150);
+  assert.equal(percentChange(10, 0), null);
+});
+
+test("only offered periods are accepted from the URL", () => {
+  assert.equal(parsePeriod("90"), 90);
+  assert.equal(parsePeriod("9999"), 30);
+  assert.equal(parsePeriod(["7", "90"]), 30);
+  assert.equal(parsePeriod(undefined), 30);
+});
+
+test("groups every offered period into at most 10 bars without losing money", () => {
+  for (const [period, bars] of [
+    [7, 7],
+    [30, 10],
+    [90, 10],
+  ]) {
+    const { days } = summarizeCashflow(
+      [row("2026-03-01", 100, 40)],
+      "2026-03-01",
+      period,
+    );
+    const groups = groupDays(days);
+    assert.equal(groups.length, bars);
+    assert.equal(groups.at(-1)?.to, "2026-03-01");
+    assert.equal(groups.at(-1)?.income, 100);
+  }
+});
+
+test("folds small categories and maps positions to segments", () => {
+  const rows = [5, 3, 2, 1].map((total) => ({ category: `c${total}`, total }));
+  assert.deepEqual(topCategories(rows).at(-1), {
+    category: "Kategori lain",
+    total: 3,
+  });
+  assert.equal(topCategories(rows.slice(0, 3)).length, 3);
+  assert.equal(segmentAt(0.4, [0.5, 0.2]), 0);
+  assert.equal(segmentAt(0.6, [0.5, 0.2]), 1);
+  assert.equal(segmentAt(0.9, [0.5, 0.2]), -1);
+});
+
+test("moves between months and rejects months it cannot show", () => {
+  assert.equal(addMonths("2026-12", 1), "2027-01");
+  assert.equal(addMonths("2026-01", -1), "2025-12");
+  assert.equal(parseMonth("2026-02", "2026-03-31"), "2026-02");
+  for (const value of ["2026-04", "2026-13", "abc", undefined, ["2026-01"]]) {
+    assert.equal(parseMonth(value, "2026-03-31"), "2026-03");
+  }
+});
