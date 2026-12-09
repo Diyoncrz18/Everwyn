@@ -1,0 +1,132 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+import { TIME_ZONE } from "@/lib/format";
+import { parseRepo } from "@/lib/github";
+import { createClient } from "@/lib/supabase/server";
+
+/** Error message for the form, or null when the row was saved. */
+export type SaveResult = string | null;
+
+const text = (form: FormData, name: string) =>
+  String(form.get(name) ?? "").trim();
+
+function finish(error: { message: string } | null): SaveResult {
+  if (error) return `Gagal: ${error.message}`;
+  revalidatePath("/", "layout");
+  return null;
+}
+
+/** Edit forms carry the row's id, so upsert updates it. Without one it adds. */
+const rowId = (form: FormData) => text(form, "id") || undefined;
+
+export async function saveTransaction(form: FormData): Promise<SaveResult> {
+  const amount = Number(text(form, "amount"));
+  if (!(amount > 0)) return "Jumlah harus lebih dari 0.";
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("transactions").upsert({
+    id: rowId(form),
+    type: text(form, "type"),
+    amount,
+    category: text(form, "category") || null,
+    note: text(form, "note") || null,
+    occurred_on: text(form, "occurred_on"),
+  });
+  return finish(error);
+}
+
+export async function deleteTransaction(form: FormData): Promise<SaveResult> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("transactions")
+    .delete()
+    .eq("id", text(form, "id"));
+  return finish(error);
+}
+
+export async function saveMeeting(form: FormData): Promise<SaveResult> {
+  const title = text(form, "title");
+  const start = text(form, "start");
+  const end = text(form, "end");
+  if (!title) return "Judul wajib diisi.";
+  if (end <= start) return "Jam selesai harus setelah jam mulai.";
+
+  // Postgres resolves the time zone name, including its offset on that date.
+  const at = (time: string) => `${text(form, "date")} ${time} ${TIME_ZONE}`;
+  const supabase = await createClient();
+  const { error } = await supabase.from("meetings").upsert({
+    id: rowId(form),
+    title,
+    starts_at: at(start),
+    ends_at: at(end),
+    location: text(form, "location") || null,
+    notes: text(form, "notes") || null,
+    category_id: text(form, "category_id") || null,
+  });
+  return finish(error);
+}
+
+export async function deleteMeeting(form: FormData): Promise<SaveResult> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("meetings")
+    .delete()
+    .eq("id", text(form, "id"));
+  return finish(error);
+}
+
+export async function saveCategory(form: FormData): Promise<SaveResult> {
+  const name = text(form, "name");
+  if (!name) return "Nama wajib diisi.";
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("meeting_categories").upsert({
+    id: rowId(form),
+    name,
+    color: text(form, "color"),
+  });
+  return finish(error);
+}
+
+export async function deleteCategory(form: FormData): Promise<SaveResult> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("meeting_categories")
+    .delete()
+    .eq("id", text(form, "id"));
+  return finish(error);
+}
+
+export async function saveProject(form: FormData): Promise<SaveResult> {
+  const name = text(form, "name");
+  const repo = text(form, "github_repo");
+  const start = text(form, "start_date");
+  const end = text(form, "due_date");
+  if (!name) return "Nama wajib diisi.";
+  if (repo && !parseRepo(repo))
+    return "Isi repositori dengan tautan GitHub atau pemilik/nama.";
+  if (start && end && end < start)
+    return "Tanggal selesai tidak boleh sebelum tanggal mulai.";
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("projects").upsert({
+    id: rowId(form),
+    name,
+    status: text(form, "status"),
+    github_repo: parseRepo(repo),
+    start_date: start || null,
+    due_date: end || null,
+  });
+  return finish(error);
+}
+
+export async function deleteProject(form: FormData): Promise<SaveResult> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("projects")
+    .delete()
+    .eq("id", text(form, "id"));
+  return finish(error);
+}
