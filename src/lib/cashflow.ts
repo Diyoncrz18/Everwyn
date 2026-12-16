@@ -1,4 +1,4 @@
-import { addDays } from "./dates.ts";
+import { addDays, addMonths, daysIn } from "./dates.ts";
 
 export const PERIODS = [7, 30, 90];
 const DEFAULT_PERIOD = 30;
@@ -70,11 +70,74 @@ export function groupDays(
   });
 }
 
-/** Keeps at most three categories, folding the smallest into "Kategori lain". */
-export function topCategories(rows: { category: string; total: number }[]) {
-  if (rows.length <= 3) return rows;
-  const rest = rows.slice(2).reduce((sum, row) => sum + row.total, 0);
-  return [...rows.slice(0, 2), { category: "Kategori lain", total: rest }];
+type Money = { income: number | null; expense: number | null };
+
+const sumMoney = (rows: Money[]) => ({
+  income: rows.reduce((sum, row) => sum + (row.income ?? 0), 0),
+  expense: rows.reduce((sum, row) => sum + (row.expense ?? 0), 0),
+});
+
+/** Totals of each of the last `count` months, ending with the given one. */
+export function monthlyTotals(rows: DailyRow[], month: string, count: number) {
+  return Array.from({ length: count }, (_, index) => {
+    const key = addMonths(month, index + 1 - count);
+    return {
+      month: key,
+      ...sumMoney(rows.filter((row) => row.occurred_on?.startsWith(key))),
+    };
+  });
+}
+
+/**
+ * A month and the one before it. A month that is still running is only
+ * compared with the same days of the month before.
+ */
+export function compareMonths(rows: DailyRow[], month: string, today: string) {
+  const running = month === today.slice(0, 7);
+  const previous = addMonths(month, -1);
+  const days = running ? Number(today.slice(8)) : daysIn(month);
+  const previousDays = running
+    ? Math.min(days, daysIn(previous))
+    : daysIn(previous);
+  const sumDays = (key: string, count: number) =>
+    sumMoney(
+      rows.filter(
+        ({ occurred_on: date }) =>
+          date?.startsWith(key) && Number(date.slice(8)) <= count,
+      ),
+    );
+  return {
+    running,
+    current: { ...sumDays(month, days), days },
+    previous: { ...sumDays(previous, previousDays), days: previousDays },
+  };
+}
+
+/** Totals per category, largest first. */
+export function categoryTotals(
+  rows: { category: string | null; amount: number }[],
+) {
+  const totals = new Map<string, number>();
+  for (const { category, amount } of rows) {
+    const name = category ?? "Tanpa kategori";
+    totals.set(name, (totals.get(name) ?? 0) + amount);
+  }
+  return Array.from(totals, ([category, total]) => ({ category, total })).sort(
+    (a, b) => b.total - a.total,
+  );
+}
+
+/** Keeps at most `limit` categories, folding the smallest into "Kategori lain". */
+export function topCategories(
+  rows: { category: string; total: number }[],
+  limit = 3,
+) {
+  if (rows.length <= limit) return rows;
+  const rest = rows.slice(limit - 1).reduce((sum, row) => sum + row.total, 0);
+  return [
+    ...rows.slice(0, limit - 1),
+    { category: "Kategori lain", total: rest },
+  ];
 }
 
 /** Index of the segment covering a 0-1 position, or -1 past the last one. */

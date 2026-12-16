@@ -3,7 +3,10 @@ import { test } from "node:test";
 
 import {
   cashflowStart,
+  categoryTotals,
+  compareMonths,
   groupDays,
+  monthlyTotals,
   parseMonth,
   parsePeriod,
   percentChange,
@@ -11,7 +14,7 @@ import {
   summarizeCashflow,
   topCategories,
 } from "./cashflow.ts";
-import { addMonths } from "./dates.ts";
+import { addMonths, daysIn } from "./dates.ts";
 
 const row = (occurred_on: string, income: number, expense: number) => ({
   occurred_on,
@@ -94,4 +97,63 @@ test("moves between months and rejects months it cannot show", () => {
   for (const value of ["2026-04", "2026-13", "abc", undefined, ["2026-01"]]) {
     assert.equal(parseMonth(value, "2026-03-31"), "2026-03");
   }
+});
+
+test("totals months across a year end, including empty ones", () => {
+  assert.deepEqual(
+    monthlyTotals(
+      [
+        row("2025-11-30", 5, 1),
+        row("2026-01-01", 7, 2),
+        row("2026-01-31", 1, 1),
+      ],
+      "2026-01",
+      3,
+    ),
+    [
+      { month: "2025-11", income: 5, expense: 1 },
+      { month: "2025-12", income: 0, expense: 0 },
+      { month: "2026-01", income: 8, expense: 3 },
+    ],
+  );
+});
+
+test("a running month is compared with the same days of the month before", () => {
+  const rows = [
+    row("2026-02-10", 100, 0),
+    row("2026-02-28", 900, 0),
+    row("2026-03-10", 50, 20),
+  ];
+  const running = compareMonths(rows, "2026-03", "2026-03-10");
+  assert.deepEqual(running.current, { income: 50, expense: 20, days: 10 });
+  assert.deepEqual(running.previous, { income: 100, expense: 0, days: 10 });
+
+  // The last days of a long month still cover all of a shorter one.
+  assert.deepEqual(compareMonths(rows, "2026-03", "2026-03-31").previous, {
+    income: 1000,
+    expense: 0,
+    days: 28,
+  });
+  // A finished month is compared with the whole month before it.
+  assert.deepEqual(compareMonths(rows, "2026-03", "2026-04-02").previous, {
+    income: 1000,
+    expense: 0,
+    days: 28,
+  });
+  assert.equal(daysIn("2028-02"), 29);
+  assert.equal(daysIn("2026-12"), 31);
+});
+
+test("adds up categories, largest first", () => {
+  assert.deepEqual(
+    categoryTotals([
+      { category: "Makan", amount: 2 },
+      { category: null, amount: 4 },
+      { category: "Makan", amount: 3 },
+    ]),
+    [
+      { category: "Makan", total: 5 },
+      { category: "Tanpa kategori", total: 4 },
+    ],
+  );
 });
