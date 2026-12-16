@@ -63,19 +63,39 @@ isOneToOne: false
       referencedColumns: ["user_id","id"]
     }
                   ]
-                },"notes": {
+                },"note_boxes": {
                   Row: {
-                    "color": string,"content": string,"created_at": string,"id": string,"title": string,"updated_at": string,"user_id": string
+                    "color": string,"created_at": string,"icon": string,"id": string,"name": string,"pinned": boolean,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "color"?: string,"content"?: string,"created_at"?: string,"id"?: string,"title"?: string,"updated_at"?: string,"user_id"?: string
+                    "color"?: string,"created_at"?: string,"icon"?: string,"id"?: string,"name": string,"pinned"?: boolean,"user_id"?: string
                   }
                   Update: {
-                    "color"?: string,"content"?: string,"created_at"?: string,"id"?: string,"title"?: string,"updated_at"?: string,"user_id"?: string
+                    "color"?: string,"created_at"?: string,"icon"?: string,"id"?: string,"name"?: string,"pinned"?: boolean,"user_id"?: string
                   }
                   Relationships: [
                     
+                  ]
+                },"notes": {
+                  Row: {
+                    "archived": boolean,"box_id": string | null,"color": string,"content": string,"created_at": string,"id": string,"pinned": boolean,"tags": (string)[],"title": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived"?: boolean,"box_id"?: string | null,"color"?: string,"content"?: string,"created_at"?: string,"id"?: string,"pinned"?: boolean,"tags"?: (string)[],"title"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "archived"?: boolean,"box_id"?: string | null,"color"?: string,"content"?: string,"created_at"?: string,"id"?: string,"pinned"?: boolean,"tags"?: (string)[],"title"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notes_user_id_box_id_fkey"
+      columns: ["user_id","box_id"]
+isOneToOne: false
+      referencedRelation: "note_boxes"
+      referencedColumns: ["user_id","id"]
+    }
                   ]
                 },"projects": {
                   Row: {

@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 
-import type { Tables } from "@/lib/database.types";
 import { TIME_ZONE } from "@/lib/format";
 import { parseRepo } from "@/lib/github";
+import { parseTags } from "@/lib/notes";
 import { createClient } from "@/lib/supabase/server";
 
 /** Error message for the form, or null when the row was saved. */
@@ -134,23 +134,66 @@ export async function deleteProject(form: FormData): Promise<SaveResult> {
   return finish(error);
 }
 
-export async function saveNote({
-  id,
-  title,
-  content,
-  color,
-}: Pick<
-  Tables<"notes">,
-  "id" | "title" | "content" | "color"
->): Promise<SaveResult> {
+export async function saveBox(form: FormData): Promise<SaveResult> {
+  const name = text(form, "name");
+  if (!name) return "Nama wajib diisi.";
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("note_boxes").upsert({
+    id: rowId(form),
+    name,
+    icon: text(form, "icon"),
+    color: text(form, "color"),
+  });
+  return finish(error);
+}
+
+export async function pinBox(id: string, pinned: boolean): Promise<SaveResult> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("note_boxes")
+    .update({ pinned })
+    .eq("id", id);
+  return finish(error);
+}
+
+export async function deleteBox(form: FormData): Promise<SaveResult> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("note_boxes")
+    .delete()
+    .eq("id", text(form, "id"));
+  return finish(error);
+}
+
+export async function saveNote(form: FormData): Promise<SaveResult> {
+  const title = text(form, "title");
+  const content = text(form, "content");
+  if (!title && !content) return "Isi catatan atau judulnya dulu.";
+
   const supabase = await createClient();
   const { error } = await supabase.from("notes").upsert({
-    id,
+    id: rowId(form),
+    box_id: text(form, "box_id") || null,
     title,
     content,
-    color,
+    color: text(form, "color"),
+    tags: parseTags(text(form, "tags")),
     updated_at: new Date().toISOString(),
   });
+  return finish(error);
+}
+
+/** Pins or archives a note, which does not count as editing it. */
+export async function markNote(
+  id: string,
+  { pinned, archived }: { pinned?: boolean; archived?: boolean },
+): Promise<SaveResult> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("notes")
+    .update({ pinned, archived })
+    .eq("id", id);
   return finish(error);
 }
 

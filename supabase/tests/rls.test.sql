@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(32);
+select plan(37);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@example.test'),
@@ -60,6 +60,13 @@ insert into public.notes (id, title) values ('00000000-0000-0000-0000-0000000000
 select results_eq('select title, color from public.notes', $$values ('Ide', 'gray')$$, 'owner sees own note');
 select throws_ok($$insert into public.notes (color) values ('red')$$, '23514', null, 'notes only use known colors');
 
+insert into public.note_boxes (id, name) values
+  ('00000000-0000-0000-0000-0000000000f1', 'Bisnis'), ('00000000-0000-0000-0000-0000000000f2', 'Batal');
+update public.notes set box_id = '00000000-0000-0000-0000-0000000000f2';
+delete from public.note_boxes where name = 'Batal';
+select results_eq('select title, box_id from public.notes', $$values ('Ide', null::uuid)$$, 'deleting a box keeps its notes');
+select throws_ok($$insert into public.note_boxes (name) values ('')$$, '23514', null, 'boxes need a name');
+
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}';
 
 select is_empty('select 1 from public.transactions', 'other user sees no transactions');
@@ -88,6 +95,11 @@ select throws_ok(
   $$insert into public.notes (id, title) values ('00000000-0000-0000-0000-0000000000e1', 'x') on conflict (id) do update set title = 'x'$$,
   '42501', null, 'other user cannot overwrite a note'
 );
+select is_empty('select 1 from public.note_boxes', 'other user sees no note boxes');
+select throws_ok(
+  $$insert into public.notes (title, box_id) values ('x', '00000000-0000-0000-0000-0000000000f1')$$,
+  '23503', null, 'cannot use a box of another user'
+);
 
 set local role anon;
 select throws_ok('select 1 from public.transactions', '42501', null, 'anonymous has no access');
@@ -98,6 +110,8 @@ select throws_ok('select 1 from public.meeting_categories', '42501', null, 'anon
 select throws_ok('select 1 from public.project_totals', '42501', null, 'anonymous cannot see project totals');
 
 select throws_ok('select 1 from public.notes', '42501', null, 'anonymous cannot see notes');
+
+select throws_ok('select 1 from public.note_boxes', '42501', null, 'anonymous cannot see note boxes');
 
 select * from finish();
 rollback;

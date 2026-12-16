@@ -659,7 +659,7 @@ function ProjectField({
   );
 }
 
-function AddButton({
+export function AddButton({
   children,
   variant = "outline",
   ...props
@@ -672,7 +672,13 @@ function AddButton({
   );
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+export function Field({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
   return (
     <Label className="grid gap-2">
       {label}
@@ -681,7 +687,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function InputField({
+export function InputField({
   label,
   ...props
 }: { label: string } & ComponentProps<typeof Input>) {

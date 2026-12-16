@@ -29,7 +29,7 @@ Open source, bisa dijalankan sendiri, dan data sepenuhnya milik Anda.
 - **Keuangan:** catat pemasukan dan pengeluaran, bandingkan dengan bulan lalu, lihat tren 6 sampai 12 bulan, dan telusuri per kategori.
 - **Jadwal:** kalender dengan tampilan bulan, minggu, hari, dan agenda, plus kategori berwarna.
 - **Proyek:** status, tanggal mulai dan selesai, penanda terlambat, dan tautan repositori GitHub. Halaman detailnya mengumpulkan transaksi dan meeting tiap proyek, lengkap dengan selisih pemasukan dan pengeluarannya.
-- **Catatan:** tempat menulis ide bisnis atau apa pun, dengan warna, pencarian, dan simpan otomatis.
+- **Catatan:** kumpulkan ide dalam kotak per topik. Isinya teks atau tautan, dengan tag, warna, sematan, arsip, dan pencarian dari semua kotak.
 - **AI (baru tampilan):** halaman chat sudah ada, tetapi belum terhubung ke layanan AI.
 - **Nyaman dipakai:** mode terang dan gelap, serta tampilan yang menyesuaikan ponsel.
 - **Data terpisah per pengguna:** dijaga Row Level Security di database dan diuji otomatis.

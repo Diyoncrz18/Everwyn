@@ -23,15 +23,27 @@ export function FormDialog({
   action,
   trigger,
   submit = <Button type="submit">Simpan</Button>,
+  className,
+  disablePointerDismissal,
   children,
+  ...controlled
 }: {
   title: string;
   action: (form: FormData) => Promise<SaveResult>;
-  trigger: ReactElement;
   submit?: ReactElement;
+  className?: string;
+  disablePointerDismissal?: boolean;
   children: ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
+} & (
+  | { trigger: ReactElement; open?: undefined; onOpenChange?: undefined }
+  | {
+      trigger?: undefined;
+      open: boolean;
+      onOpenChange: (open: boolean) => void;
+    }
+)) {
+  const [ownOpen, setOwnOpen] = useState(false);
+  const { open = ownOpen, onOpenChange: setOpen = setOwnOpen } = controlled;
   const [error, setError] = useState<SaveResult>(null);
   const [pending, startTransition] = useTransition();
 
@@ -49,13 +61,14 @@ export function FormDialog({
   return (
     <Dialog
       open={open}
+      disablePointerDismissal={disablePointerDismissal}
       onOpenChange={(next) => {
         setOpen(next);
         setError(null);
       }}
     >
-      <DialogTrigger render={trigger} />
-      <DialogContent>
+      {trigger && <DialogTrigger render={trigger} />}
+      <DialogContent className={className}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>

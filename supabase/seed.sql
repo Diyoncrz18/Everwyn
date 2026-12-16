@@ -57,12 +57,24 @@ update public.meetings m set project_id = p.id
 from public.projects p
 where p.user_id = m.user_id and p.name = 'Aplikasi kasir' and m.title <> 'Diskusi rencana kuartal depan';
 
-insert into public.notes (user_id, title, content, color, updated_at)
-select u.id, n.title, n.content, n.color, now() - n.age
+insert into public.note_boxes (user_id, name, icon, color, pinned)
+select u.id, b.name, b.icon, b.color, b.pinned
 from auth.users u
 cross join (values
-  ('Ide: aplikasi kasir untuk UMKM', E'Masalah: banyak warung masih mencatat penjualan di buku.\n\nSolusi: aplikasi kasir sederhana yang bisa dipakai tanpa internet.\n\nLangkah awal:\n- Wawancara 5 pemilik warung\n- Buat prototipe halaman penjualan\n- Uji harga langganan bulanan', 'teal', interval '0'),
-  ('Paket perawatan website', E'Tawarkan ke klien lama: pembaruan, cadangan data, dan laporan bulanan dengan harga tetap.', 'amber', interval '2 days'),
-  ('Pertanyaan untuk meeting klien', E'- Siapa yang menyetujui desain akhir?\n- Kapan konten siap?\n- Berapa anggaran iklannya?', 'blue', interval '6 days')
-) as n (title, content, color, age)
+  ('Ide bisnis', 'lightbulb', 'teal', true), ('Klien', 'briefcase', 'blue', false),
+  ('Bacaan', 'book', 'amber', false)
+) as b (name, icon, color, pinned)
+where u.email = 'demo@everwyn.test';
+
+insert into public.notes (user_id, box_id, title, content, color, tags, pinned, updated_at)
+select b.user_id, b.id, n.title, n.content, n.color, n.tags, n.pinned, now() - n.age
+from public.note_boxes b
+join auth.users u on u.id = b.user_id
+join (values
+  ('Ide bisnis', 'Ide: aplikasi kasir untuk UMKM', E'Masalah: banyak warung masih mencatat penjualan di buku.\n\nSolusi: aplikasi kasir sederhana yang bisa dipakai tanpa internet.\n\nLangkah awal:\n- Wawancara 5 pemilik warung\n- Buat prototipe halaman penjualan\n- Uji harga langganan bulanan', 'teal', array['aplikasi', 'umkm'], true, interval '0'),
+  ('Ide bisnis', 'Paket perawatan website', E'Tawarkan ke klien lama: pembaruan, cadangan data, dan laporan bulanan dengan harga tetap.', 'amber', array['jasa'], false, interval '2 days'),
+  ('Ide bisnis', '', 'Kelas singkat membuat toko online, sekali sebulan di akhir pekan.', 'gray', array['jasa', 'umkm'], false, interval '3 days'),
+  ('Klien', 'Pertanyaan untuk meeting klien', E'- Siapa yang menyetujui desain akhir?\n- Kapan konten siap?\n- Berapa anggaran iklannya?', 'blue', array['meeting'], false, interval '6 days'),
+  ('Bacaan', 'Panduan Row Level Security', 'https://supabase.com/docs/guides/database/postgres/row-level-security', 'gray', array['database'], false, interval '4 days')
+) as n (box, title, content, color, tags, pinned, age) on n.box = b.name
 where u.email = 'demo@everwyn.test';

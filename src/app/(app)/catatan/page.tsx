@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { NotesApp } from "@/components/notes-app";
+import { NoteBoxes } from "@/components/note-boxes";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatDay, toDateString } from "@/lib/format";
+import { toDateString } from "@/lib/format";
+import { BOX_COLUMNS, NOTE_COLUMNS, toNote } from "@/lib/notes";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Catatan | Everwyn" };
@@ -23,25 +24,26 @@ async function Notes() {
   if (!auth) redirect("/login");
 
   // shortcut: the API returns at most 1000 rows, add paging before there are more notes
-  const { data, error } = await supabase
-    .from("notes")
-    .select("id, title, content, color, updated_at")
-    .order("updated_at", { ascending: false });
+  const [boxes, notes] = await Promise.all([
+    supabase
+      .from("note_boxes")
+      .select(BOX_COLUMNS)
+      .order("pinned", { ascending: false })
+      .order("name"),
+    supabase
+      .from("notes")
+      .select(NOTE_COLUMNS)
+      .order("pinned", { ascending: false })
+      .order("updated_at", { ascending: false }),
+  ]);
+  const error = boxes.error ?? notes.error;
   if (error) throw new Error(`Gagal memuat catatan: ${error.message}`);
 
   const today = toDateString(new Date());
   return (
-    <NotesApp
-      saved={data.map(({ updated_at, ...note }) => {
-        const day = toDateString(new Date(updated_at));
-        return {
-          ...note,
-          updated:
-            day === today
-              ? "Hari ini"
-              : formatDay(day, { dateStyle: "medium" }),
-        };
-      })}
+    <NoteBoxes
+      boxes={boxes.data ?? []}
+      notes={(notes.data ?? []).map((note) => toNote(note, today))}
     />
   );
 }
