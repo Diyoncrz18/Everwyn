@@ -33,17 +33,9 @@ export default function LoginPage() {
         </footer>
       </section>
 
-      <section className="relative hidden overflow-hidden bg-[#2743e3] text-center text-white lg:block">
-        <div className="relative mx-auto max-w-2xl px-8 pt-[10svh]">
-          <p className="text-lg text-white/85">
-            Keuangan, jadwal, proyek, dan catatan
-          </p>
-          <p className="mt-3 text-[clamp(1.75rem,5svh,3rem)] leading-tight font-semibold tracking-tight text-balance">
-            Satu buku untuk semua rencana Anda
-          </p>
-        </div>
-        <BookIllustration className="absolute -bottom-[8%] left-1/2 w-[min(92%,84svh)] -translate-x-1/2" />
-      </section>
+      <div className="hidden place-items-center bg-[#2743e3] lg:grid">
+        <BookIllustration className="w-[min(72%,72svh)]" />
+      </div>
     </main>
   );
 }
