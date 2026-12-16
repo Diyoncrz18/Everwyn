@@ -7,25 +7,25 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
+import { Skeleton } from "@/components/ui/skeleton";
+import { UserMenu } from "@/components/user-menu";
+import { displayName } from "@/lib/profile";
 import { devLogin } from "@/lib/supabase/dev-login";
 import { createClient } from "@/lib/supabase/server";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <SidebarProvider>
-      <AppSidebar
-        user={
-          !devLogin && (
-            <Suspense>
-              <UserEmail />
-            </Suspense>
-          )
-        }
-      />
+      <AppSidebar />
       <SidebarInset className="min-w-0 border">
         <header className="sticky top-0 z-10 flex h-14 items-center justify-between rounded-t-xl border-b bg-background px-2">
           <SidebarTrigger />
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <Suspense fallback={<Skeleton className="size-8 rounded-full" />}>
+              <AccountMenu />
+            </Suspense>
+          </div>
         </header>
         <div className="mx-auto w-full max-w-7xl p-4">{children}</div>
       </SidebarInset>
@@ -33,8 +33,18 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
   );
 }
 
-async function UserEmail() {
+async function AccountMenu() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
-  return data?.claims.email;
+  if (!data) return null;
+
+  const { email = "", user_metadata } = data.claims;
+  return (
+    <UserMenu
+      name={displayName(user_metadata?.full_name, email)}
+      email={email}
+      // Auto-login would sign the user straight back in.
+      canSignOut={!devLogin}
+    />
+  );
 }

@@ -4,21 +4,18 @@ import {
   CalendarDays,
   FolderKanban,
   LayoutDashboard,
-  LogOut,
   NotebookPen,
   Sparkles,
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
+import { Suspense } from "react";
 
-import { signOut } from "@/app/login/actions";
 import { Logo } from "@/components/logo";
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupLabel,
   SidebarHeader,
@@ -37,7 +34,7 @@ const ITEMS = [
   { title: "AI", href: "/ai", icon: Sparkles },
 ];
 
-export function AppSidebar({ user }: { user: ReactNode }) {
+export function AppSidebar() {
   return (
     <Sidebar variant="inset" collapsible="icon">
       <SidebarHeader className="flex-row items-center gap-2 pb-4">
@@ -60,19 +57,6 @@ export function AppSidebar({ user }: { user: ReactNode }) {
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
-      {user && (
-        <SidebarFooter className="border-t">
-          <div className="truncate px-2 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
-            {user}
-          </div>
-          <form action={signOut}>
-            <SidebarMenuButton type="submit" tooltip="Keluar">
-              <LogOut />
-              <span>Keluar</span>
-            </SidebarMenuButton>
-          </form>
-        </SidebarFooter>
-      )}
     </Sidebar>
   );
 }

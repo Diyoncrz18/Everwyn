@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { TIME_ZONE } from "@/lib/format";
 import { parseRepo } from "@/lib/github";
 import { parseTags } from "@/lib/notes";
+import { passwordProblem } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
 
 /** Error message for the form, or null when the row was saved. */
@@ -203,5 +204,47 @@ export async function deleteNote(form: FormData): Promise<SaveResult> {
     .from("notes")
     .delete()
     .eq("id", text(form, "id"));
+  return finish(error);
+}
+
+export async function saveProfile(form: FormData): Promise<SaveResult> {
+  const full_name = text(form, "full_name");
+  if (!full_name) return "Nama wajib diisi.";
+  // The name is part of the session cookie, which has limited room.
+  if (full_name.length > 80) return "Nama paling panjang 80 karakter.";
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ data: { full_name } });
+  // The header reads the name from the token, so it needs a new one.
+  if (!error) await supabase.auth.refreshSession();
+  return finish(error);
+}
+
+export async function changePassword(form: FormData): Promise<SaveResult> {
+  // Not trimmed, because the login page does not trim passwords either.
+  const [current, next, repeat] = ["current", "next", "repeat"].map((name) =>
+    String(form.get(name) ?? ""),
+  );
+  const problem = passwordProblem(current, next, repeat);
+  if (problem) return problem;
+
+  const supabase = await createClient();
+  const { data, error: userError } = await supabase.auth.getUser();
+  if (userError) return finish(userError);
+
+  // Supabase only checks the current password itself when the project requires it.
+  const { error: signInError } = await supabase.auth.signInWithPassword({
+    email: data.user.email ?? "",
+    password: current,
+  });
+  if (signInError?.code === "invalid_credentials")
+    return "Password lama salah.";
+  if (signInError) return finish(signInError);
+
+  const { error } = await supabase.auth.updateUser({
+    password: next,
+    current_password: current,
+  });
+  if (error?.code === "weak_password") return "Password baru terlalu lemah.";
   return finish(error);
 }
