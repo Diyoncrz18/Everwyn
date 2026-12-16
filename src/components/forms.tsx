@@ -681,7 +681,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function InputField({
+export function InputField({
   label,
   ...props
 }: { label: string } & ComponentProps<typeof Input>) {

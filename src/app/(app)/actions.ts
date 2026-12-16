@@ -162,3 +162,16 @@ export async function deleteNote(form: FormData): Promise<SaveResult> {
     .eq("id", text(form, "id"));
   return finish(error);
 }
+
+export async function saveProfile(form: FormData): Promise<SaveResult> {
+  const full_name = text(form, "full_name");
+  if (!full_name) return "Nama wajib diisi.";
+  // The name is part of the session cookie, which has limited room.
+  if (full_name.length > 80) return "Nama paling panjang 80 karakter.";
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ data: { full_name } });
+  // The header reads the name from the token, so it needs a new one.
+  if (!error) await supabase.auth.refreshSession();
+  return finish(error);
+}
