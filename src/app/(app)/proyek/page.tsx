@@ -30,12 +30,23 @@ async function Projects({
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth) redirect("/login");
 
-  const { data, error } = await supabase
-    .from("projects")
-    .select("id, name, status, github_repo, start_date, due_date")
-    .order("due_date", { nullsFirst: false })
-    .order("created_at");
+  const [rows, totals] = await Promise.all([
+    supabase
+      .from("projects")
+      .select("id, name, status, github_repo, start_date, due_date")
+      .order("due_date", { nullsFirst: false })
+      .order("created_at"),
+    supabase.from("project_totals").select("project_id, income, expense"),
+  ]);
+  const error = rows.error ?? totals.error;
   if (error) throw new Error(`Gagal memuat proyek: ${error.message}`);
+  const data = rows.data ?? [];
+  const balances = new Map(
+    totals.data?.map((row) => [
+      row.project_id,
+      (row.income ?? 0) - (row.expense ?? 0),
+    ]),
+  );
 
   const selected = Object.keys(PROJECT_STATUS).find((key) => key === status);
   const withStatus = (key: string) => data.filter((row) => row.status === key);
@@ -69,7 +80,11 @@ async function Projects({
           ]}
         />
         {projects.length > 0 ? (
-          <ProjectTable projects={projects} today={toDateString(new Date())} />
+          <ProjectTable
+            projects={projects}
+            today={toDateString(new Date())}
+            balances={balances}
+          />
         ) : (
           <p className="grid min-h-40 place-items-center p-4 text-center text-muted-foreground">
             {selected

@@ -1,6 +1,11 @@
 import Link from "next/link";
 
-import { MeetingDialog, type Category, type Meeting } from "@/components/forms";
+import {
+  MeetingDialog,
+  type Category,
+  type Meeting,
+  type ProjectOption,
+} from "@/components/forms";
 import { layoutDay } from "@/lib/calendar";
 import { formatDay, formatTimes } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -9,6 +14,7 @@ type ViewProps = {
   days: string[];
   meetings: Meeting[];
   categories: Category[];
+  projects: ProjectOption[];
   today: string;
   dayUrl: (day: string) => string;
 };
@@ -26,6 +32,7 @@ export function MonthView({
   days,
   meetings,
   categories,
+  projects,
   today,
   dayUrl,
   month,
@@ -81,6 +88,7 @@ export function MonthView({
                   key={meeting.id}
                   meeting={meeting}
                   categories={categories}
+                  projects={projects}
                   trigger={
                     <button
                       style={{ borderColor: meeting.category?.color }}
@@ -114,6 +122,7 @@ export function TimeView({
   days,
   meetings,
   categories,
+  projects,
   today,
   dayUrl,
 }: ViewProps) {
@@ -187,6 +196,7 @@ export function TimeView({
                   key={meeting.id}
                   meeting={meeting}
                   categories={categories}
+                  projects={projects}
                   trigger={
                     <button
                       className={cn(
@@ -224,6 +234,7 @@ export function AgendaView({
   days,
   meetings,
   categories,
+  projects,
   today,
   dayUrl,
 }: ViewProps) {
@@ -267,6 +278,7 @@ export function AgendaView({
                 <MeetingDialog
                   meeting={meeting}
                   categories={categories}
+                  projects={projects}
                   trigger={
                     <button className="flex w-full flex-wrap items-baseline gap-x-4 rounded-md px-2 py-1.5 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50">
                       <span

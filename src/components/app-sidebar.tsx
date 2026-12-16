@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 
 import { signOut } from "@/app/login/actions";
 import {
@@ -35,9 +35,6 @@ const ITEMS = [
 ];
 
 export function AppSidebar({ user }: { user: ReactNode }) {
-  const { setOpenMobile } = useSidebar();
-  const pathname = usePathname();
-
   return (
     <Sidebar variant="inset" collapsible="icon">
       <SidebarHeader className="flex-row items-center gap-2 pb-4">
@@ -58,21 +55,10 @@ export function AppSidebar({ user }: { user: ReactNode }) {
         <SidebarGroup>
           <SidebarGroupLabel className="uppercase">Menu</SidebarGroupLabel>
           <SidebarMenu>
-            {ITEMS.map(({ title, href, icon: Icon }) => (
-              <SidebarMenuItem key={href}>
-                <SidebarMenuButton
-                  tooltip={title}
-                  isActive={href === pathname}
-                  className="h-10 gap-3 data-active:bg-primary data-active:text-primary-foreground"
-                  render={
-                    <Link href={href} onClick={() => setOpenMobile(false)} />
-                  }
-                >
-                  <Icon />
-                  <span>{title}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
+            {/* The path of a project is only known at request time. */}
+            <Suspense fallback={<NavItems />}>
+              <ActiveNavItems />
+            </Suspense>
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
@@ -91,4 +77,26 @@ export function AppSidebar({ user }: { user: ReactNode }) {
       )}
     </Sidebar>
   );
+}
+
+function ActiveNavItems() {
+  return <NavItems pathname={usePathname()} />;
+}
+
+function NavItems({ pathname = "" }: { pathname?: string }) {
+  const { setOpenMobile } = useSidebar();
+
+  return ITEMS.map(({ title, href, icon: Icon }) => (
+    <SidebarMenuItem key={href}>
+      <SidebarMenuButton
+        tooltip={title}
+        isActive={href === `/${pathname.split("/")[1]}`}
+        className="h-10 gap-3 data-active:bg-primary data-active:text-primary-foreground data-active:hover:bg-primary data-active:hover:text-primary-foreground"
+        render={<Link href={href} onClick={() => setOpenMobile(false)} />}
+      >
+        <Icon />
+        <span>{title}</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  ));
 }

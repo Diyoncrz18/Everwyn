@@ -6,22 +6,11 @@ import { Suspense } from "react";
 
 import { CARD, DashboardCard } from "@/components/dashboard-card";
 import { FilterTabs } from "@/components/filter-tabs";
-import {
-  AddTransaction,
-  DeleteTransaction,
-  EditTransaction,
-} from "@/components/forms";
+import { AddTransaction } from "@/components/forms";
+import { TransactionTable } from "@/components/transaction-table";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { parseMonth } from "@/lib/cashflow";
 import { addMonths } from "@/lib/dates";
 import { formatDay, formatRupiah, toDateString } from "@/lib/format";
@@ -56,14 +45,21 @@ async function Finance({
   const month = parseMonth(bulan, today);
   const type = TYPES.find(({ value }) => value === jenis)?.value;
   // shortcut: the API returns at most 1000 rows, add paging before a month exceeds that
-  const { data, error } = await supabase
-    .from("transactions")
-    .select("id, type, amount, category, note, occurred_on")
-    .gte("occurred_on", `${month}-01`)
-    .lt("occurred_on", `${addMonths(month, 1)}-01`)
-    .order("occurred_on", { ascending: false })
-    .order("created_at", { ascending: false });
+  const [transactions, projectList] = await Promise.all([
+    supabase
+      .from("transactions")
+      .select("id, type, amount, category, note, occurred_on, project_id")
+      .gte("occurred_on", `${month}-01`)
+      .lt("occurred_on", `${addMonths(month, 1)}-01`)
+      .order("occurred_on", { ascending: false })
+      .order("created_at", { ascending: false }),
+    supabase.from("projects").select("id, name").order("name"),
+  ]);
+  const error = transactions.error ?? projectList.error;
   if (error) throw new Error(`Gagal memuat transaksi: ${error.message}`);
+
+  const data = transactions.data ?? [];
+  const projects = projectList.data ?? [];
 
   const total = (wanted: string) =>
     data
@@ -126,7 +122,7 @@ async function Finance({
       <DashboardCard
         title="Transaksi"
         icon={ReceiptText}
-        action={<AddTransaction today={today} />}
+        action={<AddTransaction today={today} projects={projects} />}
         className="col-span-12"
         contentClassName="p-0"
       >
@@ -139,61 +135,12 @@ async function Finance({
           }))}
         />
         {rows.length > 0 ? (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="hidden px-6 sm:table-cell">
-                  Tanggal
-                </TableHead>
-                <TableHead className="px-4 sm:px-6">Kategori</TableHead>
-                <TableHead className="px-2 text-right sm:px-6">
-                  Jumlah
-                </TableHead>
-                <TableHead className="px-2 text-right sm:px-6">Aksi</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell className="hidden px-6 text-muted-foreground sm:table-cell">
-                    {formatDay(row.occurred_on, {
-                      weekday: "short",
-                      day: "numeric",
-                      month: "short",
-                    })}
-                  </TableCell>
-                  <TableCell className="w-full max-w-0 px-4 py-3 sm:px-6">
-                    <p className="truncate font-medium">
-                      {row.category ?? "Tanpa kategori"}
-                    </p>
-                    <p className="text-muted-foreground sm:hidden">
-                      {formatDay(row.occurred_on)}
-                    </p>
-                    <p
-                      title={row.note ?? undefined}
-                      className="truncate text-muted-foreground"
-                    >
-                      {row.note}
-                    </p>
-                  </TableCell>
-                  <TableCell
-                    className={cn(
-                      "px-2 text-right font-medium tabular-nums sm:px-6",
-                      row.type === "income" &&
-                        "text-teal-700 dark:text-teal-400",
-                    )}
-                  >
-                    {row.type === "income" ? "+" : "-"}
-                    {formatRupiah(row.amount)}
-                  </TableCell>
-                  <TableCell className="px-2 text-right sm:px-6">
-                    <EditTransaction today={today} transaction={row} />
-                    <DeleteTransaction transaction={row} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <TransactionTable
+            transactions={rows}
+            today={today}
+            projects={projects}
+            showProject
+          />
         ) : (
           <p className="grid min-h-40 place-items-center p-4 text-center text-muted-foreground">
             Belum ada{" "}

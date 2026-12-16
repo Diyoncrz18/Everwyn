@@ -32,6 +32,7 @@ export async function saveTransaction(form: FormData): Promise<SaveResult> {
     amount,
     category: text(form, "category") || null,
     note: text(form, "note") || null,
+    project_id: text(form, "project_id") || null,
     occurred_on: text(form, "occurred_on"),
   });
   return finish(error);
@@ -64,6 +65,7 @@ export async function saveMeeting(form: FormData): Promise<SaveResult> {
     location: text(form, "location") || null,
     notes: text(form, "notes") || null,
     category_id: text(form, "category_id") || null,
+    project_id: text(form, "project_id") || null,
   });
   return finish(error);
 }

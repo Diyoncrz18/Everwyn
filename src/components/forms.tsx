@@ -1,4 +1,5 @@
 import { Pencil, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import {
@@ -30,28 +31,45 @@ import type { Tables } from "@/lib/database.types";
 import { formatDay, formatRupiah, formatTimes } from "@/lib/format";
 import { PROJECT_STATUS } from "@/lib/project-status";
 
-type Transaction = Pick<
+export type Transaction = Pick<
   Tables<"transactions">,
-  "id" | "type" | "amount" | "category" | "note" | "occurred_on"
+  "id" | "type" | "amount" | "category" | "note" | "occurred_on" | "project_id"
 >;
 
-export function AddTransaction({ today }: { today: string }) {
+/** A project to choose from in the forms. */
+export type ProjectOption = Pick<Tables<"projects">, "id" | "name">;
+
+export function AddTransaction({
+  today,
+  projects,
+  projectId,
+}: {
+  today: string;
+  projects: ProjectOption[];
+  projectId?: string;
+}) {
   return (
     <FormDialog
       title="Tambah transaksi"
       action={saveTransaction}
       trigger={<AddButton>Tambah transaksi</AddButton>}
     >
-      <TransactionFields today={today} />
+      <TransactionFields
+        today={today}
+        projects={projects}
+        projectId={projectId}
+      />
     </FormDialog>
   );
 }
 
 export function EditTransaction({
   today,
+  projects,
   transaction,
 }: {
   today: string;
+  projects: ProjectOption[];
   transaction: Transaction;
 }) {
   return (
@@ -69,7 +87,12 @@ export function EditTransaction({
       }
     >
       <input type="hidden" name="id" value={transaction.id} />
-      <TransactionFields today={today} transaction={transaction} />
+      <TransactionFields
+        today={today}
+        projects={projects}
+        projectId={transaction.project_id}
+        transaction={transaction}
+      />
     </FormDialog>
   );
 }
@@ -111,9 +134,13 @@ const describe = ({ type, category, amount, occurred_on }: Transaction) =>
 
 function TransactionFields({
   today,
+  projects,
+  projectId,
   transaction,
 }: {
   today: string;
+  projects: ProjectOption[];
+  projectId?: string | null;
   transaction?: Transaction;
 }) {
   return (
@@ -144,6 +171,7 @@ function TransactionFields({
         maxLength={60}
         defaultValue={transaction?.category ?? ""}
       />
+      <ProjectField projects={projects} projectId={projectId} />
       <InputField
         label="Catatan (opsional)"
         name="note"
@@ -174,7 +202,7 @@ export type Category = Pick<
 
 export type Meeting = Pick<
   Tables<"meetings">,
-  "id" | "title" | "location" | "notes"
+  "id" | "title" | "location" | "notes" | "project_id"
 > & { date: string; start: string; end: string; category?: Category };
 
 export function AddMeeting({
@@ -182,12 +210,16 @@ export function AddMeeting({
   date = today,
   categories,
   categoryId,
+  projects,
+  projectId,
   className,
 }: {
   today: string;
   date?: string;
   categories: Category[];
   categoryId?: string;
+  projects: ProjectOption[];
+  projectId?: string;
   className?: string;
 }) {
   return (
@@ -201,6 +233,8 @@ export function AddMeeting({
         min={today}
         categories={categories}
         categoryId={categoryId}
+        projects={projects}
+        projectId={projectId}
       />
     </FormDialog>
   );
@@ -210,13 +244,19 @@ export function AddMeeting({
 export function MeetingDialog({
   meeting,
   categories,
+  projects,
+  showProject = true,
   trigger,
 }: {
   meeting: Meeting;
   categories: Category[];
+  projects: ProjectOption[];
+  showProject?: boolean;
   trigger: ReactElement;
 }) {
   const { title, location, notes, date, start, end, category } = meeting;
+  const project =
+    showProject && projects.find(({ id }) => id === meeting.project_id);
 
   return (
     <Dialog>
@@ -237,6 +277,17 @@ export function MeetingDialog({
                 className="size-2 shrink-0 rounded-full"
               />
               {category.name}
+            </p>
+          )}
+          {project && (
+            <p>
+              Proyek{" "}
+              <Link
+                href={`/proyek/${project.id}`}
+                className="text-foreground underline underline-offset-4"
+              >
+                {project.name}
+              </Link>
             </p>
           )}
           {location &&
@@ -271,6 +322,8 @@ export function MeetingDialog({
               meeting={meeting}
               categories={categories}
               categoryId={category?.id}
+              projects={projects}
+              projectId={meeting.project_id}
             />
           </FormDialog>
           <FormDialog
@@ -305,12 +358,16 @@ function MeetingFields({
   meeting,
   categories,
   categoryId,
+  projects,
+  projectId,
 }: {
   date: string;
   min?: string;
   meeting?: Meeting;
   categories: Category[];
   categoryId?: string;
+  projects: ProjectOption[];
+  projectId?: string | null;
 }) {
   return (
     <>
@@ -359,6 +416,7 @@ function MeetingFields({
           ))}
         </NativeSelect>
       </Field>
+      <ProjectField projects={projects} projectId={projectId} />
       <InputField
         label="Lokasi atau tautan (opsional)"
         name="location"
@@ -517,7 +575,8 @@ export function DeleteProject({ project }: { project: Project }) {
     >
       <input type="hidden" name="id" value={project.id} />
       <p className="min-w-0 break-words text-muted-foreground">
-        {project.name} akan dihapus permanen.
+        {project.name} akan dihapus permanen. Transaksi dan meeting di dalamnya
+        tetap ada, tetapi menjadi tanpa proyek.
       </p>
     </FormDialog>
   );
@@ -570,6 +629,31 @@ function ProjectFields({
         />
       </div>
     </>
+  );
+}
+
+function ProjectField({
+  projects,
+  projectId,
+}: {
+  projects: ProjectOption[];
+  projectId?: string | null;
+}) {
+  return (
+    <Field label="Proyek">
+      <NativeSelect
+        name="project_id"
+        defaultValue={projectId ?? ""}
+        className="w-full"
+      >
+        <NativeSelectOption value="">Tanpa proyek</NativeSelectOption>
+        {projects.map(({ id, name }) => (
+          <NativeSelectOption key={id} value={id}>
+            {name}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+    </Field>
   );
 }
 

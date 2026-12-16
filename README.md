@@ -26,7 +26,7 @@ Open source, bisa dijalankan sendiri, dan data sepenuhnya milik Anda.
 - **Dasbor:** arus kas, pengeluaran per kategori, meeting mendatang, dan proyek dalam satu layar.
 - **Keuangan:** catat pemasukan dan pengeluaran, lihat ringkasan per bulan, dan saring menurut jenisnya.
 - **Jadwal:** kalender dengan tampilan bulan, minggu, hari, dan agenda, plus kategori berwarna.
-- **Proyek:** status, tanggal mulai dan selesai, penanda terlambat, dan tautan repositori GitHub.
+- **Proyek:** status, tanggal mulai dan selesai, penanda terlambat, dan tautan repositori GitHub. Halaman detailnya mengumpulkan transaksi dan meeting tiap proyek, lengkap dengan selisih pemasukan dan pengeluarannya.
 - **AI (baru tampilan):** halaman chat sudah ada, tetapi belum terhubung ke layanan AI.
 - **Nyaman dipakai:** mode terang dan gelap, serta tampilan yang menyesuaikan ponsel.
 - **Data terpisah per pengguna:** dijaga Row Level Security di database dan diuji otomatis.
@@ -145,7 +145,7 @@ supabase/
 - [x] Dasbor
 - [x] Keuangan
 - [x] Jadwal dan kategori meeting
-- [x] Proyek
+- [x] Proyek, terhubung ke transaksi dan meeting
 - [ ] Menghubungkan halaman AI ke layanan AI
 - [ ] Meeting berulang
 - [ ] Pencarian dan ekspor transaksi

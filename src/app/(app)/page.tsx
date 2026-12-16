@@ -193,7 +193,7 @@ async function Dashboard({
       <DashboardCard
         title="Arus kas"
         icon={TrendingUp}
-        action={<AddTransaction today={today} />}
+        action={<AddTransaction today={today} projects={projects} />}
         className="col-span-12 lg:col-span-8"
         contentClassName="flex flex-col justify-between gap-6 p-6"
       >
@@ -341,6 +341,7 @@ async function Dashboard({
           <AddMeeting
             today={today}
             categories={meetingCategories}
+            projects={projects}
             className="w-full"
           />
         </div>

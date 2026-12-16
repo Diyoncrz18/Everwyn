@@ -11,10 +11,8 @@ import {
   AddMeeting,
   DeleteCategory,
   EditCategory,
-  MeetingDialog,
-  type Category,
-  type Meeting,
 } from "@/components/forms";
+import { MeetingList } from "@/components/meeting-list";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -28,19 +26,13 @@ import {
   type View,
 } from "@/lib/calendar";
 import { addDays } from "@/lib/dates";
-import {
-  TIME_ZONE,
-  formatDateTime,
-  formatDay,
-  toDateString,
-  toLocal,
-} from "@/lib/format";
+import { TIME_ZONE, formatDay, toDateString } from "@/lib/format";
+import { MEETING_COLUMNS, toMeeting } from "@/lib/meetings";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Jadwal | Everwyn" };
 
-const COLUMNS = "id, title, location, notes, category_id, starts_at, ends_at";
 // Default color of each new category in turn, so that they differ.
 const COLORS = ["#0d9488", "#2563eb", "#f97316", "#e11d48", "#9333ea"];
 
@@ -52,30 +44,6 @@ export default function SchedulePage({ searchParams }: PageProps<"/jadwal">) {
       <Schedule searchParams={searchParams} />
     </Suspense>
   );
-}
-
-/** Splits the timestamps into the app's local date and times. */
-function toMeeting(
-  {
-    starts_at,
-    ends_at,
-    category_id,
-    ...row
-  }: Pick<Meeting, "id" | "title" | "location" | "notes"> & {
-    starts_at: string;
-    ends_at: string;
-    category_id: string | null;
-  },
-  categories: Category[],
-): Meeting {
-  const { date, time } = toLocal(starts_at);
-  return {
-    ...row,
-    date,
-    start: time,
-    end: toLocal(ends_at).time,
-    category: categories.find(({ id }) => id === category_id),
-  };
 }
 
 async function Schedule({
@@ -93,30 +61,32 @@ async function Schedule({
   // Every view shows part of this month's whole weeks, as does the mini calendar.
   const grid = monthGrid(date);
   const midnight = (day: string) => `${day} 00:00 ${TIME_ZONE}`;
-  const [visible, next, saved] = await Promise.all([
+  const [visible, next, saved, projectRows] = await Promise.all([
     supabase
       .from("meetings")
-      .select(COLUMNS)
+      .select(MEETING_COLUMNS)
       .gte("starts_at", midnight(grid[0]))
       .lt("starts_at", midnight(addDays(grid[grid.length - 1], 1)))
       .order("starts_at"),
     supabase
       .from("meetings")
-      .select(COLUMNS)
+      .select(MEETING_COLUMNS)
       .gte("ends_at", now.toISOString())
       .order("starts_at")
       .limit(5),
     supabase.from("meeting_categories").select("id, name, color").order("name"),
+    supabase.from("projects").select("id, name").order("name"),
   ]);
-  const error = visible.error ?? next.error ?? saved.error;
+  const error = visible.error ?? next.error ?? saved.error ?? projectRows.error;
   if (error) throw new Error(`Gagal memuat jadwal: ${error.message}`);
 
   const categories = saved.data ?? [];
+  const projects = projectRows.data ?? [];
   const selected = categories.find(({ id }) => id === kategori)?.id;
   const meetings = (visible.data ?? [])
     .filter((row) => !selected || row.category_id === selected)
     .map((row) => toMeeting(row, categories));
-  const upcoming = next.data ?? [];
+  const upcoming = (next.data ?? []).map((row) => toMeeting(row, categories));
   const urlWith =
     (category?: string): UrlFor =>
     (nextView, nextDate) =>
@@ -126,6 +96,7 @@ async function Schedule({
   const calendar = {
     meetings,
     categories,
+    projects,
     today,
     dayUrl: (day: string) => url("hari", day),
   };
@@ -205,37 +176,11 @@ async function Schedule({
             Mendatang
           </h2>
           {upcoming.length > 0 ? (
-            <ul className="grid gap-1">
-              {upcoming.map((row) => (
-                <li key={row.id}>
-                  <MeetingDialog
-                    meeting={toMeeting(row, categories)}
-                    categories={categories}
-                    trigger={
-                      <button className="flex w-full items-stretch gap-3 rounded-md p-2 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50">
-                        <span
-                          aria-hidden
-                          style={{
-                            backgroundColor: categories.find(
-                              ({ id }) => id === row.category_id,
-                            )?.color,
-                          }}
-                          className="w-1 shrink-0 rounded-full bg-foreground"
-                        />
-                        <span className="min-w-0">
-                          <span className="block truncate font-medium">
-                            {row.title}
-                          </span>
-                          <span className="block truncate text-xs text-muted-foreground">
-                            {formatDateTime(row.starts_at)}
-                          </span>
-                        </span>
-                      </button>
-                    }
-                  />
-                </li>
-              ))}
-            </ul>
+            <MeetingList
+              meetings={upcoming}
+              categories={categories}
+              projects={projects}
+            />
           ) : (
             <p className="text-muted-foreground">
               Tidak ada meeting terjadwal.
@@ -265,6 +210,7 @@ async function Schedule({
               date={date}
               categories={categories}
               categoryId={selected}
+              projects={projects}
             />
           </div>
         </div>
