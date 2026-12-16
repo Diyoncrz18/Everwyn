@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(32);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@example.test'),
@@ -56,6 +56,10 @@ select results_eq(
   'deleting a project keeps its transactions'
 );
 
+insert into public.notes (id, title) values ('00000000-0000-0000-0000-0000000000e1', 'Ide');
+select results_eq('select title, color from public.notes', $$values ('Ide', 'gray')$$, 'owner sees own note');
+select throws_ok($$insert into public.notes (color) values ('red')$$, '23514', null, 'notes only use known colors');
+
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}';
 
 select is_empty('select 1 from public.transactions', 'other user sees no transactions');
@@ -79,6 +83,11 @@ select throws_ok(
   $$insert into public.projects (user_id, name) values ('00000000-0000-0000-0000-00000000000a', 'x')$$,
   '42501', null, 'cannot insert rows for another user'
 );
+select is_empty('select 1 from public.notes', 'other user sees no notes');
+select throws_ok(
+  $$insert into public.notes (id, title) values ('00000000-0000-0000-0000-0000000000e1', 'x') on conflict (id) do update set title = 'x'$$,
+  '42501', null, 'other user cannot overwrite a note'
+);
 
 set local role anon;
 select throws_ok('select 1 from public.transactions', '42501', null, 'anonymous has no access');
@@ -87,6 +96,8 @@ select throws_ok($$select 1 from public.expense_by_category('2026-01-01', '2026-
 select throws_ok('select 1 from public.meeting_categories', '42501', null, 'anonymous cannot see categories');
 
 select throws_ok('select 1 from public.project_totals', '42501', null, 'anonymous cannot see project totals');
+
+select throws_ok('select 1 from public.notes', '42501', null, 'anonymous cannot see notes');
 
 select * from finish();
 rollback;

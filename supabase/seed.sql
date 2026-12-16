@@ -56,3 +56,13 @@ where p.user_id = t.user_id and p.name = 'Aplikasi kasir' and t.category in ('Pr
 update public.meetings m set project_id = p.id
 from public.projects p
 where p.user_id = m.user_id and p.name = 'Aplikasi kasir' and m.title <> 'Diskusi rencana kuartal depan';
+
+insert into public.notes (user_id, title, content, color, updated_at)
+select u.id, n.title, n.content, n.color, now() - n.age
+from auth.users u
+cross join (values
+  ('Ide: aplikasi kasir untuk UMKM', E'Masalah: banyak warung masih mencatat penjualan di buku.\n\nSolusi: aplikasi kasir sederhana yang bisa dipakai tanpa internet.\n\nLangkah awal:\n- Wawancara 5 pemilik warung\n- Buat prototipe halaman penjualan\n- Uji harga langganan bulanan', 'teal', interval '0'),
+  ('Paket perawatan website', E'Tawarkan ke klien lama: pembaruan, cadangan data, dan laporan bulanan dengan harga tetap.', 'amber', interval '2 days'),
+  ('Pertanyaan untuk meeting klien', E'- Siapa yang menyetujui desain akhir?\n- Kapan konten siap?\n- Berapa anggaran iklannya?', 'blue', interval '6 days')
+) as n (title, content, color, age)
+where u.email = 'demo@everwyn.test';
