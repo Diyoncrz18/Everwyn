@@ -78,3 +78,5 @@ join (values
   ('Bacaan', 'Panduan Row Level Security', 'https://supabase.com/docs/guides/database/postgres/row-level-security', 'gray', array['database'], false, interval '4 days')
 ) as n (box, title, content, color, tags, pinned, age) on n.box = b.name
 where u.email = 'demo@everwyn.test';
+
+insert into private.super_admin (user_id) select id from auth.users where email = 'demo@everwyn.test';

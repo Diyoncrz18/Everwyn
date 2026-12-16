@@ -167,10 +167,24 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "expense_by_category":
+            "delete_user":
+{ Args: { "target": string }; Returns: undefined
+                           },
+"expense_by_category":
 { Args: { "from_date": string,"to_date": string }; Returns: {
               "category": string,"total": number
             }[]
+                           },
+"is_super_admin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"list_users":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "created_at": string,"display_name": string,"email": string,"full_name": string,"id": string,"last_sign_in_at": string,"providers": (string)[],"status": string
+            }[]
+                           },
+"set_user_blocked":
+{ Args: { "blocked": boolean,"target": string }; Returns: undefined
                            }
           }
           Enums: {
