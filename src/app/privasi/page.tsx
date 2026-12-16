@@ -12,7 +12,7 @@ const SECTIONS = [
   {
     title: "Data yang disimpan",
     items: [
-      "Akun: email, nama, cara masuk, waktu pendaftaran, dan waktu terakhir masuk. Password disimpan dalam bentuk acak yang tidak bisa dibaca lagi.",
+      "Akun: email, nama, cara masuk, waktu pendaftaran, dan waktu terakhir masuk. Password disimpan dalam bentuk acak yang tidak bisa dibaca lagi. Selama Anda masuk, alamat IP dan jenis browser Anda ikut tersimpan.",
       "Isi yang Anda masukkan: transaksi, meeting, proyek, catatan, dan kategorinya.",
       "Pengaturan AI, kalau Anda mengisinya: alamat server, nama model, dan kunci API. Kunci API disimpan terenkripsi.",
     ],

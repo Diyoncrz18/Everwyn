@@ -30,7 +30,8 @@ export function BlockUser({ user }: { user: User }) {
       <input type="hidden" name="id" value={user.id} />
       <input type="hidden" name="blocked" value={String(!blocked)} />
       <p className="min-w-0 break-words text-muted-foreground">
-        {user.name}{" "}
+        {/* Anyone can pick the name of someone else, so the email says who it is. */}
+        {user.name} ({user.email}){" "}
         {blocked
           ? "bisa masuk lagi dengan akun yang sama."
           : "tidak bisa masuk lagi sampai blokirnya dibuka. Datanya tetap tersimpan. Kalau sedang membuka Everwyn, aksesnya berhenti paling lama 1 jam lagi."}
