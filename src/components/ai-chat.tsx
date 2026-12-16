@@ -10,11 +10,19 @@ import {
   Search,
   Settings,
   Sparkles,
+  Square,
   Trash2,
   User,
   Wallet,
 } from "lucide-react";
-import { useState, type FormEvent, type KeyboardEvent } from "react";
+import Link from "next/link";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 
 import { CARD } from "@/components/dashboard-card";
 import { Button } from "@/components/ui/button";
@@ -30,40 +38,102 @@ import {
 import { cn } from "@/lib/utils";
 
 type Message = { role: "user" | "assistant"; text: string };
-type Chat = { id: number; messages: Message[] };
+type Chat = {
+  id: number;
+  messages: Message[];
+  answering?: boolean;
+  error?: string;
+};
 
 const SUGGESTIONS = [
-  { icon: Wallet, text: "Apa pengeluaran terbesar saya bulan ini?" },
-  { icon: CalendarDays, text: "Apa saja jadwal meeting saya minggu ini?" },
-  { icon: FolderKanban, text: "Proyek mana yang paling dekat tenggatnya?" },
+  { icon: Wallet, text: "Beri ide untuk menghemat pengeluaran bulanan." },
+  {
+    icon: CalendarDays,
+    text: "Bantu saya menyusun agenda meeting dengan klien.",
+  },
+  { icon: FolderKanban, text: "Apa langkah awal untuk memulai proyek baru?" },
 ];
 
-// shortcut: no AI and no storage yet, replace this reply and the local state once a provider is chosen.
-const NOT_CONNECTED =
-  "AI belum terhubung, jadi pesan ini belum bisa dijawab. Percakapan ini juga belum disimpan dan akan hilang saat halaman dimuat ulang.";
+const WRITING = "Sedang menulis...";
 
-export function AiChat({ welcome }: { welcome: string }) {
+// shortcut: chats live in this page only and are lost once Next.js drops it, store them when people ask for it.
+export function AiChat({
+  welcome,
+  model,
+  problem,
+}: {
+  welcome: string;
+  model?: string;
+  problem?: string;
+}) {
   const [chats, setChats] = useState<Chat[]>([]);
   const [activeId, setActiveId] = useState<number>();
   const [draft, setDraft] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const active = chats.find(({ id }) => id === activeId);
+  const last = active?.messages.at(-1);
+  const unanswered = last?.role === "user" ? last.text : undefined;
 
-  function send(text: string) {
-    if (!text.trim()) return;
-    const added: Message[] = [
-      { role: "user", text: text.trim() },
-      { role: "assistant", text: NOT_CONNECTED },
-    ];
-    const chat = active
-      ? { ...active, messages: [...active.messages, ...added] }
-      : {
-          id: Math.max(0, ...chats.map(({ id }) => id)) + 1,
-          messages: added,
-        };
-    setChats([chat, ...chats.filter(({ id }) => id !== chat.id)]);
-    setActiveId(chat.id);
-    setDraft("");
+  const lastId = useRef(0);
+  const requests = useRef(new Map<number, AbortController>());
+  useEffect(() => {
+    const running = requests.current;
+    return () =>
+      running.forEach((request) =>
+        request.abort("Jawaban terputus karena Anda membuka halaman lain."),
+      );
+  }, []);
+
+  async function send(text: string, before = active?.messages ?? []) {
+    const question = text.trim();
+    if (!question || problem || active?.answering) return;
+
+    const id = active?.id ?? ++lastId.current;
+    const asked: Message[] = [...before, { role: "user", text: question }];
+    const update = (answer: string, rest: Omit<Chat, "id" | "messages">) =>
+      setChats((chats) =>
+        chats.map((chat) =>
+          chat.id === id
+            ? {
+                id,
+                messages:
+                  answer.trim() || rest.answering
+                    ? [...asked, { role: "assistant", text: answer }]
+                    : asked,
+                ...rest,
+              }
+            : chat,
+        ),
+      );
+
+    setChats((chats) => [
+      { id, messages: asked },
+      ...chats.filter((chat) => chat.id !== id),
+    ]);
+    update("", { answering: true });
+    setActiveId(id);
+
+    const request = new AbortController();
+    requests.current.set(id, request);
+    let answer = "";
+    const failure = await ask(asked, request.signal, (part) => {
+      answer += part;
+      update(answer, { answering: true });
+    });
+    requests.current.delete(id);
+    update(answer, {
+      error: request.signal.aborted ? request.signal.reason : failure,
+    });
+  }
+
+  function stop(id: number) {
+    // No message to show, because the user asked for it.
+    requests.current.get(id)?.abort("");
+  }
+
+  function remove(id: number) {
+    stop(id);
+    setChats((chats) => chats.filter((chat) => chat.id !== id));
   }
 
   function open(id?: number) {
@@ -76,7 +146,7 @@ export function AiChat({ welcome }: { welcome: string }) {
       chats={chats}
       activeId={activeId}
       onOpen={open}
-      onDelete={(id) => setChats(chats.filter((chat) => chat.id !== id))}
+      onDelete={remove}
     />
   );
 
@@ -119,21 +189,91 @@ export function AiChat({ welcome }: { welcome: string }) {
           <div
             key={active.id}
             role="log"
+            aria-busy={active.answering}
             className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto p-4 sm:p-6"
           >
-            <ol className="mb-auto grid gap-4">
+            <ol className="mb-auto grid grid-cols-1 gap-4">
               {active.messages.map((message, index) => (
                 <Bubble key={index} {...message} />
               ))}
             </ol>
           </div>
         ) : (
-          <Welcome title={welcome} onPick={send} />
+          <Welcome title={welcome} disabled={!!problem} onPick={send} />
         )}
-        <Composer draft={draft} onDraft={setDraft} onSend={send} />
+        {active && (active.error || unanswered) && (
+          <div className="flex flex-wrap items-center gap-2 px-4 sm:px-5">
+            <p role="alert" className="min-w-0 break-words text-destructive">
+              {active.error}
+            </p>
+            {unanswered && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!!problem}
+                onClick={() => send(unanswered, active.messages.slice(0, -1))}
+              >
+                Coba lagi
+              </Button>
+            )}
+          </div>
+        )}
+        <Composer
+          draft={draft}
+          status={problem ?? model}
+          disabled={!!problem}
+          answering={active?.answering}
+          onDraft={setDraft}
+          onSend={() => {
+            setDraft("");
+            send(draft);
+          }}
+          onStop={() => active && stop(active.id)}
+        />
       </section>
     </Card>
   );
+}
+
+/** Passes on the answer while it is being written. Returns what went wrong, if anything. */
+async function ask(
+  messages: Message[],
+  signal: AbortSignal,
+  onPart: (text: string) => void,
+) {
+  let started = false;
+  try {
+    const response = await fetch("/api/ai/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages: messages.map(({ role, text }) => ({
+          role,
+          content: text.slice(0, 50_000),
+        })),
+      }),
+      // Without a session the server redirects to the sign-in page.
+      redirect: "manual",
+      signal,
+    });
+    if (response.type === "opaqueredirect")
+      return "Sesi Anda berakhir. Muat ulang halaman lalu masuk lagi.";
+    if (!response.ok || !response.body)
+      return String((await response.json()).error);
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      started = true;
+      onPart(decoder.decode(value, { stream: true }));
+    }
+  } catch {
+    return started
+      ? "Jawaban terputus."
+      : "Pesan gagal dikirim. Periksa koneksi Anda lalu coba lagi.";
+  }
 }
 
 function History({
@@ -192,7 +332,7 @@ function History({
                   {messages[0].text}
                 </span>
                 <span className="block truncate text-muted-foreground">
-                  {messages[messages.length - 1].text}
+                  {messages[messages.length - 1].text || WRITING}
                 </span>
               </button>
               <Button
@@ -211,7 +351,10 @@ function History({
           {query ? "Tidak ada yang cocok." : "Belum ada percakapan."}
         </p>
       )}
-      <div className="p-4 sm:p-5">
+      <div className="grid gap-3 p-4 sm:p-5">
+        <p className="text-center text-xs text-muted-foreground">
+          Percakapan tidak disimpan.
+        </p>
         <Button className="w-full" onClick={() => onOpen()}>
           Percakapan baru
         </Button>
@@ -222,9 +365,11 @@ function History({
 
 function Welcome({
   title,
+  disabled,
   onPick,
 }: {
   title: string;
+  disabled: boolean;
   onPick: (text: string) => void;
 }) {
   return (
@@ -247,8 +392,9 @@ function Welcome({
             <li key={text}>
               <button
                 type="button"
+                disabled={disabled}
                 onClick={() => onPick(text)}
-                className="flex size-full items-center gap-4 rounded-lg border p-4 text-left font-medium transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 @xl:min-h-40 @xl:flex-col @xl:items-start @xl:justify-between @xl:p-6 @xl:text-base"
+                className="flex size-full items-center gap-4 rounded-lg border p-4 text-left font-medium transition-colors outline-none not-disabled:hover:bg-muted disabled:opacity-50 focus-visible:ring-3 focus-visible:ring-ring/50 @xl:min-h-40 @xl:flex-col @xl:items-start @xl:justify-between @xl:p-6 @xl:text-base"
               >
                 <span className="shrink-0 rounded-md border bg-background p-3">
                   <Icon aria-hidden className="size-4" />
@@ -279,7 +425,7 @@ function Bubble({ role, text }: Message) {
           mine ? "bg-primary/5" : "bg-muted",
         )}
       >
-        {text}
+        {text || WRITING}
       </p>
     </li>
   );
@@ -287,16 +433,27 @@ function Bubble({ role, text }: Message) {
 
 function Composer({
   draft,
+  status,
+  disabled,
+  answering,
   onDraft,
   onSend,
+  onStop,
 }: {
   draft: string;
+  status?: string;
+  disabled: boolean;
+  answering?: boolean;
   onDraft: (text: string) => void;
-  onSend: (text: string) => void;
+  onSend: () => void;
+  onStop: () => void;
 }) {
+  const ready = !disabled && !answering && !!draft.trim();
+
   function submit(event: FormEvent) {
     event.preventDefault();
-    onSend(draft);
+    if (answering) onStop();
+    else if (ready) onSend();
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -307,12 +464,13 @@ function Composer({
       event.nativeEvent.isComposing
     )
       return;
-    submit(event);
+    event.preventDefault();
+    if (ready) onSend();
   }
 
   return (
     <form onSubmit={submit} className="p-4 sm:p-5">
-      <div className="grid gap-3 rounded-md border p-3 focus-within:border-ring sm:p-4">
+      <div className="grid grid-cols-1 gap-3 rounded-md border p-3 focus-within:border-ring sm:p-4">
         <div className="flex items-start gap-2">
           <textarea
             aria-label="Pesan untuk AI"
@@ -335,11 +493,11 @@ function Composer({
           </Button>
           <Button
             type="submit"
-            aria-label="Kirim"
+            aria-label={answering ? "Hentikan jawaban" : "Kirim"}
             className="size-10 rounded-full"
-            disabled={!draft.trim()}
+            disabled={!answering && !ready}
           >
-            <ArrowUp />
+            {answering ? <Square className="fill-current" /> : <ArrowUp />}
           </Button>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -347,12 +505,16 @@ function Composer({
             <Paperclip />
             Lampirkan
           </Button>
-          <Button type="button" variant="outline" disabled>
+          <Button
+            variant="outline"
+            nativeButton={false}
+            render={<Link href="/pengaturan" />}
+          >
             <Settings />
             Pengaturan
           </Button>
-          <p className="ml-auto text-xs text-muted-foreground">
-            AI belum terhubung
+          <p className="ml-auto min-w-0 text-xs break-words text-muted-foreground">
+            {status}
           </p>
         </div>
       </div>

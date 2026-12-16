@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { AiChat } from "@/components/ai-chat";
 import { Skeleton } from "@/components/ui/skeleton";
+import { loadAi } from "@/lib/ai-server";
 import { greeting } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
@@ -21,11 +22,17 @@ async function Ai() {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth) redirect("/login");
+  const loaded = await loadAi();
 
   return (
     <div className="grid gap-4">
       <h1 className="text-xl font-medium">AI</h1>
-      <AiChat welcome={greeting(new Date())} />
+      <AiChat
+        // Next.js keeps hidden pages, so another user must start empty.
+        key={auth.claims.sub}
+        welcome={greeting(new Date())}
+        {...("problem" in loaded ? loaded : { model: loaded.ai.model })}
+      />
     </div>
   );
 }
