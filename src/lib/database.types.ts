@@ -23,7 +23,21 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "meeting_categories": {
+            "ai_settings": {
+                  Row: {
+                    "api_key": string | null,"base_url": string,"model": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "api_key"?: string | null,"base_url": string,"model": string,"user_id"?: string
+                  }
+                  Update: {
+                    "api_key"?: string | null,"base_url"?: string,"model"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"meeting_categories": {
                   Row: {
                     "color": string,"created_at": string,"id": string,"name": string,"user_id": string
                   }

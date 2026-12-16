@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(42);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@example.test'),
@@ -67,6 +67,12 @@ delete from public.note_boxes where name = 'Batal';
 select results_eq('select title, box_id from public.notes', $$values ('Ide', null::uuid)$$, 'deleting a box keeps its notes');
 select throws_ok($$insert into public.note_boxes (name) values ('')$$, '23514', null, 'boxes need a name');
 
+insert into public.ai_settings (base_url, model) values ('http://localhost:20128/v1', 'ok');
+select is((select model from public.ai_settings), 'ok', 'owner sees own AI settings');
+select throws_ok(
+  $$update public.ai_settings set base_url = 'javascript:alert(1)'$$, '23514', null, 'AI address must be a web address'
+);
+
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}';
 
 select is_empty('select 1 from public.transactions', 'other user sees no transactions');
@@ -100,6 +106,11 @@ select throws_ok(
   $$insert into public.notes (title, box_id) values ('x', '00000000-0000-0000-0000-0000000000f1')$$,
   '23503', null, 'cannot use a box of another user'
 );
+select is_empty('select 1 from public.ai_settings', 'other user sees no AI settings');
+select throws_ok(
+  $$insert into public.ai_settings (user_id, base_url, model) values ('00000000-0000-0000-0000-00000000000a', 'https://x/v1', 'x') on conflict (user_id) do update set base_url = excluded.base_url$$,
+  '42501', null, 'other user cannot write AI settings'
+);
 
 set local role anon;
 select throws_ok('select 1 from public.transactions', '42501', null, 'anonymous has no access');
@@ -112,6 +123,7 @@ select throws_ok('select 1 from public.project_totals', '42501', null, 'anonymou
 select throws_ok('select 1 from public.notes', '42501', null, 'anonymous cannot see notes');
 
 select throws_ok('select 1 from public.note_boxes', '42501', null, 'anonymous cannot see note boxes');
+select throws_ok('select 1 from public.ai_settings', '42501', null, 'anonymous cannot see AI settings');
 
 select * from finish();
 rollback;
