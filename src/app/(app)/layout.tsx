@@ -37,12 +37,15 @@ async function AccountMenu() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (!data) return null;
+  // Any error counts as no, so the other pages never depend on this.
+  const { data: isSuperAdmin } = await supabase.rpc("is_super_admin");
 
   const { email = "", user_metadata } = data.claims;
   return (
     <UserMenu
       name={displayName(user_metadata, email)}
       email={email}
+      isSuperAdmin={isSuperAdmin === true}
       // Auto-login would sign the user straight back in.
       canSignOut={!devLogin}
     />

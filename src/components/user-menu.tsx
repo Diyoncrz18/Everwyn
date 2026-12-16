@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, Settings, UserRound } from "lucide-react";
+import { LogOut, Settings, UserRound, Users } from "lucide-react";
 import Link from "next/link";
 import { startTransition } from "react";
 
@@ -20,10 +20,12 @@ import { UserAvatar } from "@/components/user-avatar";
 export function UserMenu({
   name,
   email,
+  isSuperAdmin,
   canSignOut,
 }: {
   name: string;
   email: string;
+  isSuperAdmin: boolean;
   canSignOut: boolean;
 }) {
   return (
@@ -58,6 +60,12 @@ export function UserMenu({
           <Settings />
           Pengaturan
         </DropdownMenuItem>
+        {isSuperAdmin && (
+          <DropdownMenuItem render={<Link href="/pengguna" />}>
+            <Users />
+            Pengguna
+          </DropdownMenuItem>
+        )}
         {canSignOut && (
           <DropdownMenuItem onClick={() => startTransition(signOut)}>
             <LogOut />
