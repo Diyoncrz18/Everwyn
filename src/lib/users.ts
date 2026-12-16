@@ -45,6 +45,9 @@ export function toUser(row: UserRow, today: string): User {
   };
 }
 
+/** Shown to people who try to sign in to a blocked account. */
+export const BLOCKED = "Akun ini diblokir. Hubungi pengelola situs.";
+
 export const matchesUser = (
   { name, email }: Pick<User, "name" | "email">,
   search: string,

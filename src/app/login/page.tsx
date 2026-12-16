@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { BookIllustration } from "@/components/book-illustration";
 import { Logo } from "@/components/logo";
+import { BLOCKED } from "@/lib/users";
 
 import { LoginForm } from "./login-form";
 
@@ -56,10 +57,12 @@ async function GoogleProblem({
   searchParams,
 }: Pick<PageProps<"/login">, "searchParams">) {
   const { gagal } = await searchParams;
-  if (gagal !== "google") return null;
+  if (gagal !== "google" && gagal !== "diblokir") return null;
   return (
     <p role="alert" className="mt-6 text-sm text-destructive">
-      Login Google gagal atau dibatalkan. Coba lagi.
+      {gagal === "diblokir"
+        ? BLOCKED
+        : "Login Google gagal atau dibatalkan. Coba lagi."}
     </p>
   );
 }

@@ -13,6 +13,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { UserAvatar } from "@/components/user-avatar";
+import { BlockUser, DeleteUser } from "@/components/user-forms";
 import { matchesUser, USER_STATUS, type User } from "@/lib/users";
 import { cn } from "@/lib/utils";
 
@@ -47,6 +48,7 @@ export function UserList({ users, ownId }: { users: User[]; ownId: string }) {
                 <TableHead className="hidden px-6 @4xl:table-cell">
                   Terakhir masuk
                 </TableHead>
+                <TableHead className="px-2 text-right @xl:px-6">Aksi</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -56,7 +58,10 @@ export function UserList({ users, ownId }: { users: User[]; ownId: string }) {
                   <TableRow key={user.id}>
                     <TableCell className="w-full max-w-0 px-4 py-4 @xl:px-6">
                       <div className="flex items-start gap-3">
-                        <UserAvatar name={user.name} />
+                        <UserAvatar
+                          name={user.name}
+                          className="hidden @sm:grid"
+                        />
                         <div className="min-w-0 text-muted-foreground">
                           <p
                             title={user.name}
@@ -92,6 +97,14 @@ export function UserList({ users, ownId }: { users: User[]; ownId: string }) {
                     </TableCell>
                     <TableCell className="hidden px-6 @4xl:table-cell">
                       {user.lastSignIn}
+                    </TableCell>
+                    <TableCell className="px-2 text-right @xl:px-6">
+                      {user.id !== ownId && (
+                        <>
+                          <BlockUser user={user} />
+                          <DeleteUser user={user} />
+                        </>
+                      )}
                     </TableCell>
                   </TableRow>
                 );

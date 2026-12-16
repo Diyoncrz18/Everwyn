@@ -5,8 +5,11 @@ import { createClient } from "@/lib/supabase/server";
 
 /** Where Supabase sends people back after they signed in with Google. */
 export async function GET(request: NextRequest) {
+  const { searchParams } = request.nextUrl;
+  if (searchParams.get("error_code") === "user_banned")
+    redirect("/login?gagal=diblokir");
   // Missing when they pressed cancel on Google's page.
-  const code = request.nextUrl.searchParams.get("code");
+  const code = searchParams.get("code");
   if (code) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);

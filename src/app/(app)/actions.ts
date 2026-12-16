@@ -306,6 +306,30 @@ export async function testAi(): Promise<{ ok: boolean; text: string }> {
   }
 }
 
+/** The database itself refuses this for everyone but the super admin. */
+export async function setUserBlocked(form: FormData): Promise<SaveResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_user_blocked", {
+    target: text(form, "id"),
+    blocked: text(form, "blocked") === "true",
+  });
+  return finish(error);
+}
+
+/** The database itself refuses this for everyone but the super admin. */
+export async function deleteUser(form: FormData): Promise<SaveResult> {
+  const [email, confirm] = ["email", "confirm"].map((name) =>
+    text(form, name).toLowerCase(),
+  );
+  if (confirm !== email) return "Email tidak sama.";
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_user", {
+    target: text(form, "id"),
+  });
+  return finish(error);
+}
+
 export async function saveProfile(form: FormData): Promise<SaveResult> {
   const display_name = text(form, "display_name");
   if (!display_name) return "Nama wajib diisi.";

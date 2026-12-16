@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
+import { BLOCKED } from "@/lib/users";
 
 export type AuthState = { message: string; email: string };
 
@@ -48,7 +49,9 @@ export async function authenticate(
         message:
           error.code === "invalid_credentials"
             ? "Email atau password salah."
-            : error.message,
+            : error.code === "user_banned"
+              ? BLOCKED
+              : error.message,
         email,
       };
     }
