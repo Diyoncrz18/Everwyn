@@ -307,13 +307,13 @@ export async function testAi(): Promise<{ ok: boolean; text: string }> {
 }
 
 export async function saveProfile(form: FormData): Promise<SaveResult> {
-  const full_name = text(form, "full_name");
-  if (!full_name) return "Nama wajib diisi.";
+  const display_name = text(form, "display_name");
+  if (!display_name) return "Nama wajib diisi.";
   // The name is part of the session cookie, which has limited room.
-  if (full_name.length > 80) return "Nama paling panjang 80 karakter.";
+  if (display_name.length > 80) return "Nama paling panjang 80 karakter.";
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.updateUser({ data: { full_name } });
+  const { error } = await supabase.auth.updateUser({ data: { display_name } });
   // The header reads the name from the token, so it needs a new one.
   if (!error) await supabase.auth.refreshSession();
   return finish(error);

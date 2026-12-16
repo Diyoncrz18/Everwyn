@@ -4,6 +4,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { cookieOptions } from "@/lib/supabase/cookie-options";
 import { devLogin } from "@/lib/supabase/dev-login";
 
+/** Open to everyone, signed in or not. */
+const PUBLIC_PAGES = ["/auth/callback", "/privasi"];
+
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
@@ -38,9 +41,11 @@ export async function proxy(request: NextRequest) {
     if (error) console.error("Login otomatis gagal:", error.message);
     signedIn = !error;
   }
-  const onLoginPage = request.nextUrl.pathname === "/login";
+  const { pathname } = request.nextUrl;
+  const onLoginPage = pathname === "/login";
 
-  if (signedIn !== onLoginPage) return response;
+  if (PUBLIC_PAGES.includes(pathname) || signedIn !== onLoginPage)
+    return response;
 
   const redirect = NextResponse.redirect(
     new URL(onLoginPage ? "/" : "/login", request.url),

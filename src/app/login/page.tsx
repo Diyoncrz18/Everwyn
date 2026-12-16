@@ -1,9 +1,12 @@
+import Link from "next/link";
+import { Suspense } from "react";
+
 import { BookIllustration } from "@/components/book-illustration";
 import { Logo } from "@/components/logo";
 
 import { LoginForm } from "./login-form";
 
-export default function LoginPage() {
+export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <main className="grid min-h-svh lg:grid-cols-2">
       <section className="flex flex-col px-6 py-8 sm:px-12">
@@ -18,6 +21,9 @@ export default function LoginPage() {
           <p className="mt-3 text-balance text-muted-foreground sm:text-lg">
             Masuk untuk membuka keuangan, jadwal, dan proyek Anda.
           </p>
+          <Suspense>
+            <GoogleProblem searchParams={searchParams} />
+          </Suspense>
           <LoginForm />
         </div>
         <footer className="text-center text-sm text-muted-foreground">
@@ -29,7 +35,13 @@ export default function LoginPage() {
           >
             Proyek open source
           </a>{" "}
-          dengan lisensi MIT.
+          dengan lisensi MIT.{" "}
+          <Link
+            href="/privasi"
+            className="inline-block rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            Kebijakan privasi
+          </Link>
         </footer>
       </section>
 
@@ -37,5 +49,17 @@ export default function LoginPage() {
         <BookIllustration className="w-[min(72%,72svh)]" />
       </div>
     </main>
+  );
+}
+
+async function GoogleProblem({
+  searchParams,
+}: Pick<PageProps<"/login">, "searchParams">) {
+  const { gagal } = await searchParams;
+  if (gagal !== "google") return null;
+  return (
+    <p role="alert" className="mt-6 text-sm text-destructive">
+      Login Google gagal atau dibatalkan. Coba lagi.
+    </p>
   );
 }

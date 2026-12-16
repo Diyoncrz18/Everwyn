@@ -15,6 +15,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { GoogleLogo } from "@/components/google-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -75,6 +76,19 @@ export function LoginForm() {
       <p className="flex items-center gap-4 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
         atau
       </p>
+      <Button
+        type="submit"
+        name="intent"
+        value="google"
+        variant="outline"
+        // The email and password stay empty here.
+        formNoValidate
+        disabled={pending}
+        className="h-12 text-base"
+      >
+        <GoogleLogo className="size-5" />
+        Masuk dengan Google
+      </Button>
       <Button
         type="submit"
         name="intent"

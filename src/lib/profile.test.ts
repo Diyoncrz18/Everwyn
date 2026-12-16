@@ -5,11 +5,27 @@ import { displayName, initials, passwordProblem } from "./profile.ts";
 
 test("shows the trimmed name, or the start of the email without one", () => {
   assert.equal(
-    displayName("  Raka Pratama ", "raka@example.com"),
+    displayName({ full_name: "  Raka Pratama " }, "raka@example.com"),
     "Raka Pratama",
   );
   for (const missing of [undefined, null, "", "   ", 42])
-    assert.equal(displayName(missing, "raka@example.com"), "raka");
+    assert.equal(
+      displayName({ full_name: missing }, "raka@example.com"),
+      "raka",
+    );
+  assert.equal(displayName(undefined, "raka@example.com"), "raka");
+});
+
+test("prefers the name set in Everwyn, which a Google login does not replace", () => {
+  const google = { full_name: "Raka Pratama", name: "Raka Pratama" };
+  assert.equal(
+    displayName({ ...google, display_name: "Raka" }, "raka@example.com"),
+    "Raka",
+  );
+  assert.equal(
+    displayName({ ...google, display_name: " " }, "raka@example.com"),
+    "Raka Pratama",
+  );
 });
 
 test("takes initials from the first and last word", () => {

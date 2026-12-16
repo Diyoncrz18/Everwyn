@@ -1,6 +1,13 @@
-/** The saved name, or the part of the email before the @ when there is none. */
-export const displayName = (fullName: unknown, email: string) =>
-  (typeof fullName === "string" && fullName.trim()) || email.split("@")[0];
+type Names = { display_name?: unknown; full_name?: unknown };
+
+/**
+ * The name set in Everwyn, else the one from Google, else the start of the email.
+ * Every Google login overwrites full_name, so Everwyn's own name is kept apart.
+ */
+export const displayName = (names: Names | undefined, email: string) =>
+  [names?.display_name, names?.full_name]
+    .map((name) => (typeof name === "string" ? name.trim() : ""))
+    .find(Boolean) || email.split("@")[0];
 
 /** First letter of the first and last word, with an emoji kept whole. */
 export function initials(name: string) {

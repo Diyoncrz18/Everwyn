@@ -22,7 +22,7 @@ export function NameForm({ name }: { name: string }) {
       <div className="min-w-48 flex-1">
         <InputField
           label="Nama"
-          name="full_name"
+          name="display_name"
           autoComplete="name"
           defaultValue={name}
           required

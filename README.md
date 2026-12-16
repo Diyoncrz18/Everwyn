@@ -30,6 +30,7 @@ Open source, bisa dijalankan sendiri, dan data sepenuhnya milik Anda.
 - **Jadwal:** kalender dengan tampilan bulan, minggu, hari, dan agenda, plus kategori berwarna.
 - **Proyek:** status, tanggal mulai dan selesai, penanda terlambat, dan tautan repositori GitHub. Halaman detailnya mengumpulkan transaksi dan meeting tiap proyek, lengkap dengan selisih pemasukan dan pengeluarannya.
 - **Catatan:** kumpulkan ide dalam kotak per topik. Isinya teks atau tautan, dengan tag, warna, sematan, arsip, dan pencarian dari semua kotak.
+- **Login:** dengan email dan password, atau dengan Google kalau diaktifkan.
 - **Profil:** ganti nama dan password dari menu akun di kanan atas.
 - **AI:** tanya jawab lewat [9router](https://github.com/decolua/9router) atau API lain yang kompatibel dengan OpenAI. Alamat, kunci, dan modelnya diatur di halaman Pengaturan. Untuk menjawab, AI bisa membaca keuangan, jadwal, proyek, dan catatan Anda, lalu menampilkannya sebagai kartu. AI juga bisa menyiapkan pemasukan dan pengeluaran, misalnya dari "catat makan siang 50 ribu", dan transaksinya baru tersimpan setelah Anda menekan Simpan. Selain itu AI tidak bisa mengubah data. Data yang dibaca dan nama kategori keuangan Anda dikirim ke server AI yang Anda atur. Percakapan tidak disimpan.
 - **Nyaman dipakai:** mode terang dan gelap, serta tampilan yang menyesuaikan ponsel.
@@ -98,6 +99,17 @@ npx supabase login
 npx supabase link
 npx supabase db push --remote
 ```
+
+</details>
+
+<details>
+<summary>Mengaktifkan login Google (opsional)</summary>
+
+1. Di [Google Auth Platform](https://console.cloud.google.com/auth), buat client **Web application**. Isi *Authorized redirect URIs* dengan Callback URL dari **Authentication > Sign In / Providers > Google** di dashboard Supabase.
+2. Masukkan Client ID dan Client Secret di halaman Supabase yang sama, lalu aktifkan.
+3. Di **Authentication > URL Configuration**, tambahkan `https://alamat-anda/auth/callback` ke *Redirect URLs*.
+
+Untuk menerbitkan aplikasinya, Google meminta alamat kebijakan privasi. Everwyn punya halamannya di `/privasi`. Kalau situs Anda dipakai orang lain, sesuaikan isi dan kontaknya di `src/app/privasi/page.tsx`.
 
 </details>
 

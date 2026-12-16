@@ -28,8 +28,10 @@ async function Profile() {
   const { data } = await supabase.auth.getUser();
   if (!data.user) redirect("/login");
 
-  const { email = "", user_metadata, created_at } = data.user;
-  const name = displayName(user_metadata.full_name, email);
+  const { email = "", user_metadata, created_at, identities } = data.user;
+  const name = displayName(user_metadata, email);
+  // People who only ever used Google have no password to change.
+  const hasPassword = identities?.some(({ provider }) => provider === "email");
   const joined = formatDay(toDateString(new Date(created_at)), {
     dateStyle: "long",
   });
@@ -48,15 +50,19 @@ async function Profile() {
             <p>Bergabung {joined}</p>
           </div>
         </div>
-        <NameForm name={user_metadata.full_name ?? ""} />
+        <NameForm
+          name={user_metadata.display_name ?? user_metadata.full_name ?? ""}
+        />
       </Card>
-      <DashboardCard
-        title="Ganti password"
-        icon={KeyRound}
-        contentClassName="p-6"
-      >
-        <PasswordForm />
-      </DashboardCard>
+      {hasPassword && (
+        <DashboardCard
+          title="Ganti password"
+          icon={KeyRound}
+          contentClassName="p-6"
+        >
+          <PasswordForm />
+        </DashboardCard>
+      )}
     </div>
   );
 }

@@ -41,7 +41,7 @@ async function AccountMenu() {
   const { email = "", user_metadata } = data.claims;
   return (
     <UserMenu
-      name={displayName(user_metadata?.full_name, email)}
+      name={displayName(user_metadata, email)}
       email={email}
       // Auto-login would sign the user straight back in.
       canSignOut={!devLogin}

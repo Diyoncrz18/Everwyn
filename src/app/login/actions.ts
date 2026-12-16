@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
@@ -13,6 +14,23 @@ export async function authenticate(
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
   const supabase = await createClient();
+
+  if (formData.get("intent") === "google") {
+    if (await googleIsOff())
+      return {
+        message:
+          "Login Google belum diaktifkan. Masuk dengan email dan password.",
+        email,
+      };
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: `${(await headers()).get("origin")}/auth/callback`,
+      },
+    });
+    if (error) return { message: error.message, email };
+    redirect(data.url);
+  }
 
   if (formData.get("intent") === "signup") {
     const { data, error } = await supabase.auth.signUp({ email, password });
@@ -37,6 +55,17 @@ export async function authenticate(
   }
 
   redirect("/");
+}
+
+/** Asked first, because Supabase itself would answer with a page of JSON. */
+async function googleIsOff() {
+  const settings = await fetch(
+    `${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/settings`,
+    { headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY! } },
+  )
+    .then((response) => response.json())
+    .catch(() => null);
+  return settings?.external?.google === false;
 }
 
 export async function signOut() {
