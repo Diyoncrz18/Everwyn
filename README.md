@@ -117,6 +117,8 @@ Supabase lokal sudah berisi akun demo dengan data contoh, dan `npm run dev` lang
 | `NEXT_PUBLIC_SUPABASE_URL` | Alamat Supabase |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key Supabase |
 | `APP_TIME_ZONE` | Zona waktu untuk tanggal dan jam meeting, misalnya `Asia/Jakarta` |
+| `AI_KEY_SECRET` | Mengunci kunci API yang disimpan di halaman Pengaturan. Harus sama di semua tempat yang memakai database yang sama |
+| `AI_ALLOW_HTTP` | Isi `1` agar build produksi boleh memakai alamat AI `http` atau alamat di jaringan sendiri, misalnya 9router di komputer yang sama. Biarkan kosong di situs online |
 | `DEV_LOGIN_EMAIL`, `DEV_LOGIN_PASSWORD` | Akun untuk login otomatis saat pengembangan, boleh dihapus |
 
 ## Pengembangan

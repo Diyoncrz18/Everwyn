@@ -1,0 +1,70 @@
+import { Sparkles } from "lucide-react";
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+
+import { AiSettings } from "@/components/ai-settings";
+import { DashboardCard } from "@/components/dashboard-card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { listModels, loadAi } from "@/lib/ai-server";
+import { createClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "Pengaturan | Everwyn" };
+
+export default function SettingsPage() {
+  return (
+    <Suspense fallback={<Skeleton className="h-[30rem] w-full max-w-2xl" />}>
+      <Settings />
+    </Suspense>
+  );
+}
+
+async function Settings() {
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getClaims();
+  if (!auth) redirect("/login");
+
+  const { data, error } = await supabase
+    .from("ai_settings")
+    .select("base_url, model, api_key")
+    .maybeSingle();
+  if (error) throw new Error(`Gagal memuat pengaturan: ${error.message}`);
+
+  return (
+    <div className="grid max-w-2xl gap-4">
+      <h1 className="text-xl font-medium">Pengaturan</h1>
+      <DashboardCard title="Koneksi AI" icon={Sparkles} contentClassName="p-6">
+        <AiSettings
+          saved={
+            data
+              ? {
+                  baseUrl: data.base_url,
+                  model: data.model,
+                  // The key itself never leaves the server.
+                  hasKey: Boolean(data.api_key),
+                }
+              : undefined
+          }
+        />
+        {/* Streamed in later, so the page does not wait for 9router. */}
+        <Suspense fallback={null}>
+          <ModelOptions />
+        </Suspense>
+      </DashboardCard>
+    </div>
+  );
+}
+
+async function ModelOptions() {
+  const loaded = await loadAi();
+  if ("problem" in loaded) return null;
+
+  const models = await listModels(loaded.ai);
+  return (
+    <datalist id="ai-models">
+      {models.map((model) => (
+        <option key={model} value={model} />
+      ))}
+    </datalist>
+  );
+}

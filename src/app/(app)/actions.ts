@@ -2,10 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 
+import { parseBaseUrl } from "@/lib/ai";
+import { allowHttp, askAi, explain, HTTPS_ONLY, loadAi } from "@/lib/ai-server";
 import { TIME_ZONE } from "@/lib/format";
 import { parseRepo } from "@/lib/github";
 import { parseTags } from "@/lib/notes";
 import { passwordProblem } from "@/lib/profile";
+import { encrypt } from "@/lib/secret";
 import { createClient } from "@/lib/supabase/server";
 
 /** Error message for the form, or null when the row was saved. */
@@ -205,6 +208,78 @@ export async function deleteNote(form: FormData): Promise<SaveResult> {
     .delete()
     .eq("id", text(form, "id"));
   return finish(error);
+}
+
+export async function saveAi(form: FormData): Promise<SaveResult> {
+  const address = text(form, "base_url");
+  const base_url = parseBaseUrl(address, allowHttp);
+  if (!base_url)
+    return parseBaseUrl(address, true)
+      ? HTTPS_ONLY
+      : "Alamat API tidak valid. Contoh: http://localhost:20128/v1.";
+  const model = text(form, "model");
+  if (!model) return "Model wajib diisi.";
+  if (model.length > 200) return "Nama model paling panjang 200 karakter.";
+
+  const key = text(form, "api_key");
+  const secret = process.env.AI_KEY_SECRET;
+  if (key && !secret)
+    return "AI_KEY_SECRET belum diisi di server, jadi kunci tidak bisa disimpan dengan aman.";
+
+  const supabase = await createClient();
+  const { data: saved, error: loadError } = await supabase
+    .from("ai_settings")
+    .select("base_url")
+    .maybeSingle();
+  if (loadError) return finish(loadError);
+
+  // A saved key stays with its server, so it is never sent to another one.
+  const { origin } = new URL(base_url);
+  const keptKey = saved?.base_url.startsWith(`${origin}/`) ? undefined : null;
+  const { error } = await supabase.from("ai_settings").upsert(
+    {
+      base_url,
+      model,
+      api_key: key && secret ? encrypt(key, secret, origin) : keptKey,
+    },
+    { onConflict: "user_id" },
+  );
+  return finish(error);
+}
+
+export async function deleteAi(): Promise<SaveResult> {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const { error } = await supabase
+    .from("ai_settings")
+    .delete()
+    .eq("user_id", data?.claims.sub ?? "");
+  return finish(error);
+}
+
+/** Asks a real question, because 9router lists its models even for a wrong key. */
+export async function testAi(): Promise<{ ok: boolean; text: string }> {
+  const loaded = await loadAi();
+  if ("problem" in loaded) return { ok: false, text: loaded.problem };
+
+  try {
+    const reply = await askAi(
+      loaded.ai,
+      [{ role: "user", content: "Balas hanya dengan kata: siap" }],
+      AbortSignal.timeout(30_000),
+    );
+    let answer = "";
+    for await (const part of reply) {
+      answer += part;
+      if (answer.length > 60) break;
+    }
+    return {
+      ok: true,
+      text: `Terhubung. Jawaban: "${answer.trim().slice(0, 60)}"`,
+    };
+  } catch (error) {
+    return { ok: false, text: explain(error) };
+  }
 }
 
 export async function saveProfile(form: FormData): Promise<SaveResult> {

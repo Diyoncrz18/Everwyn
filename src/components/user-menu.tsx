@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, UserRound } from "lucide-react";
+import { LogOut, Settings, UserRound } from "lucide-react";
 import Link from "next/link";
 import { startTransition } from "react";
 
@@ -53,6 +53,10 @@ export function UserMenu({
         <DropdownMenuItem render={<Link href="/profil" />}>
           <UserRound />
           Profil
+        </DropdownMenuItem>
+        <DropdownMenuItem render={<Link href="/pengaturan" />}>
+          <Settings />
+          Pengaturan
         </DropdownMenuItem>
         {canSignOut && (
           <DropdownMenuItem onClick={() => startTransition(signOut)}>

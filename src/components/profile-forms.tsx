@@ -68,7 +68,7 @@ export function PasswordForm() {
   );
 }
 
-function SettingsForm({
+export function SettingsForm({
   action,
   submit,
   done,
