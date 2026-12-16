@@ -94,7 +94,7 @@ Isi `.env.local` dengan URL dan Publishable key proyek Anda, hapus kedua baris `
 ```bash
 npx supabase login
 npx supabase link
-npx supabase db push
+npx supabase db push --remote
 ```
 
 </details>
