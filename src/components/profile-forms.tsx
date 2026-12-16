@@ -8,7 +8,11 @@ import {
 } from "react";
 import { requestFormReset } from "react-dom";
 
-import { saveProfile, type SaveResult } from "@/app/(app)/actions";
+import {
+  changePassword,
+  saveProfile,
+  type SaveResult,
+} from "@/app/(app)/actions";
 import { InputField } from "@/components/forms";
 import { Button } from "@/components/ui/button";
 
@@ -21,6 +25,42 @@ export function NameForm({ name }: { name: string }) {
           name="full_name"
           autoComplete="name"
           defaultValue={name}
+          required
+        />
+      </div>
+    </SettingsForm>
+  );
+}
+
+export function PasswordForm() {
+  return (
+    <SettingsForm
+      action={changePassword}
+      submit="Ganti password"
+      done="Password berhasil diganti."
+    >
+      <div className="grid basis-full gap-4">
+        <InputField
+          label="Password lama"
+          name="current"
+          type="password"
+          autoComplete="current-password"
+          required
+        />
+        <InputField
+          label="Password baru"
+          name="next"
+          type="password"
+          autoComplete="new-password"
+          placeholder="Minimal 8 karakter"
+          minLength={8}
+          required
+        />
+        <InputField
+          label="Ulangi password baru"
+          name="repeat"
+          type="password"
+          autoComplete="new-password"
           required
         />
       </div>

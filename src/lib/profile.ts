@@ -11,3 +11,15 @@ export function initials(name: string) {
     .join("")
     .toUpperCase();
 }
+
+/** Why the new password cannot be used, or null when it can. */
+export function passwordProblem(
+  current: string,
+  next: string,
+  repeat: string,
+): string | null {
+  if (next.length < 8) return "Password baru minimal 8 karakter.";
+  if (next !== repeat) return "Ulangi password baru dengan sama persis.";
+  if (next === current) return "Password baru harus berbeda dari yang lama.";
+  return null;
+}

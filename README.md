@@ -30,6 +30,7 @@ Open source, bisa dijalankan sendiri, dan data sepenuhnya milik Anda.
 - **Jadwal:** kalender dengan tampilan bulan, minggu, hari, dan agenda, plus kategori berwarna.
 - **Proyek:** status, tanggal mulai dan selesai, penanda terlambat, dan tautan repositori GitHub. Halaman detailnya mengumpulkan transaksi dan meeting tiap proyek, lengkap dengan selisih pemasukan dan pengeluarannya.
 - **Catatan:** tempat menulis ide bisnis atau apa pun, dengan warna, pencarian, dan simpan otomatis.
+- **Profil:** ganti nama dan password dari menu akun di kanan atas.
 - **AI (baru tampilan):** halaman chat sudah ada, tetapi belum terhubung ke layanan AI.
 - **Nyaman dipakai:** mode terang dan gelap, serta tampilan yang menyesuaikan ponsel.
 - **Data terpisah per pengguna:** dijaga Row Level Security di database dan diuji otomatis.

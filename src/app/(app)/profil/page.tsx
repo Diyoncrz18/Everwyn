@@ -1,9 +1,10 @@
+import { KeyRound } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { CARD } from "@/components/dashboard-card";
-import { NameForm } from "@/components/profile-forms";
+import { CARD, DashboardCard } from "@/components/dashboard-card";
+import { NameForm, PasswordForm } from "@/components/profile-forms";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserAvatar } from "@/components/user-avatar";
@@ -16,7 +17,7 @@ export const metadata: Metadata = { title: "Profil | Everwyn" };
 
 export default function ProfilePage() {
   return (
-    <Suspense fallback={<Skeleton className="h-80 w-full max-w-2xl" />}>
+    <Suspense fallback={<Skeleton className="h-[40rem] w-full max-w-2xl" />}>
       <Profile />
     </Suspense>
   );
@@ -49,6 +50,13 @@ async function Profile() {
         </div>
         <NameForm name={user_metadata.full_name ?? ""} />
       </Card>
+      <DashboardCard
+        title="Ganti password"
+        icon={KeyRound}
+        contentClassName="p-6"
+      >
+        <PasswordForm />
+      </DashboardCard>
     </div>
   );
 }
