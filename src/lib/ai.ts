@@ -1,3 +1,9 @@
+import type { InferToolOutput } from "ai";
+import type { z } from "zod";
+
+import type { createTools, newTransaction } from "./ai-tools.ts";
+import { formatRupiah } from "./format.ts";
+
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
 /** Its message is written for the user. */
@@ -31,6 +37,31 @@ export function errorMessage(status: number, body: string) {
   return typeof message === "string" && message
     ? `9router: ${message.slice(0, 300)}`
     : `9router menjawab galat ${status}.`;
+}
+
+export type NewTransaction = z.output<typeof newTransaction>;
+export type CardOutput = InferToolOutput<
+  ReturnType<typeof createTools>["addTransaction"]
+>;
+
+/** A transaction card in words, because the AI only gets the text of a chat. */
+export function describeTransaction(
+  { type, amount, category, note, occurredOn }: Omit<NewTransaction, "id">,
+  status?: CardOutput["status"],
+) {
+  const state =
+    status === "saved"
+      ? "sudah disimpan"
+      : status === "cancelled"
+        ? "dibatalkan"
+        : "belum disimpan";
+  const details = [
+    `${type === "income" ? "pemasukan" : "pengeluaran"} ${formatRupiah(amount)}`,
+    category && `kategori "${category}"`,
+    note && `catatan "${note}"`,
+    `tanggal ${occurredOn}`,
+  ];
+  return `[Kartu transaksi, ${state}: ${details.filter(Boolean).join(", ")}]`;
 }
 
 const MAX_LENGTH = { user: 4_000, assistant: 50_000 };

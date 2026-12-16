@@ -7,12 +7,20 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
+import {
+  deleteTransaction,
+  saveTransaction,
+  type SaveResult,
+} from "@/app/(app)/actions";
+import { Button } from "@/components/ui/button";
+import type { CardOutput, NewTransaction } from "@/lib/ai";
 import type { AiMessage } from "@/lib/ai-server";
 import { formatDay, formatRupiah, formatTimes } from "@/lib/format";
 import { NO_BOX } from "@/lib/notes";
 import { PROJECT_STATUS } from "@/lib/project-status";
+import { cn } from "@/lib/utils";
 
 type Part = AiMessage["parts"][number];
 
@@ -29,16 +37,48 @@ export const lookingUp = (part?: Part) =>
     ? SOURCES[part.type]
     : undefined;
 
-export const hasResult = (part: Part) =>
-  isToolUIPart(part) && part.state.startsWith("output");
+/** A transaction the AI prepared. Its output is what the user did with it. */
+export const isCard = (
+  part: Part,
+): part is Extract<
+  Part,
+  {
+    type: "tool-addTransaction";
+    state: "input-available" | "output-available";
+  }
+> =>
+  part.type === "tool-addTransaction" &&
+  (part.state === "input-available" || part.state === "output-available");
 
-/** The data the AI looked up, as a card. */
-export function AiResult({ part }: { part: Part }) {
+export const hasResult = (part: Part) =>
+  isToolUIPart(part) && (part.state.startsWith("output") || isCard(part));
+
+/** The data the AI looked up or prepared, as a card. */
+export function AiResult({
+  part,
+  disabled,
+  onOutput,
+}: {
+  part: Part;
+  disabled: boolean;
+  onOutput?: (id: string, output: CardOutput) => void;
+}) {
   if (!isToolUIPart(part)) return null;
+  if (isCard(part))
+    return (
+      <TransactionCard
+        transaction={part.input}
+        output={part.output}
+        disabled={disabled}
+        onOutput={(output) => onOutput?.(part.input.id, output)}
+      />
+    );
   if (part.state === "output-error")
     return (
       <p className="text-xs text-muted-foreground">
-        Gagal membaca {SOURCES[part.type] ?? "data"}.
+        {part.type === "tool-addTransaction"
+          ? "Gagal menyiapkan transaksi."
+          : `Gagal membaca ${SOURCES[part.type] ?? "data"}.`}
       </p>
     );
   if (part.state !== "output-available") return null;
@@ -140,6 +180,128 @@ export function AiResult({ part }: { part: Part }) {
   }
 }
 
+function TransactionCard({
+  transaction,
+  output,
+  disabled,
+  onOutput,
+}: {
+  transaction: NewTransaction;
+  output?: CardOutput;
+  disabled: boolean;
+  onOutput: (output: CardOutput) => void;
+}) {
+  const { id, type, amount, category, note, occurredOn } = transaction;
+  const { status, error } = output ?? {};
+  const busy = status === "busy";
+  const statusLine = useRef<HTMLParagraphElement>(null);
+  const kind = type === "income" ? "Pemasukan" : "Pengeluaran";
+  const what = `${kind.toLowerCase()} ${formatRupiah(amount)}`;
+
+  async function run(
+    action: (form: FormData) => Promise<SaveResult>,
+    done: "saved" | "cancelled",
+  ) {
+    const form = new FormData();
+    form.set("id", id);
+    form.set("type", type);
+    form.set("amount", String(amount));
+    form.set("category", category);
+    form.set("note", note);
+    form.set("occurred_on", occurredOn);
+    // The buttons go away, and keyboard users would lose their place with them.
+    statusLine.current?.focus();
+    onOutput({ status: "busy" });
+    const error = await action(form).catch(
+      () =>
+        "Tidak ada jawaban dari server. Periksa koneksi Anda, atau masuk lagi kalau sesi berakhir.",
+    );
+    onOutput(error ? { status: "failed", error } : { status: done });
+  }
+
+  return (
+    <Result icon={Wallet} title={`${kind} baru`}>
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3">
+        {[
+          { label: "Jumlah", value: formatRupiah(amount) },
+          { label: "Kategori", value: category || "Tanpa kategori" },
+          {
+            label: "Tanggal",
+            value: formatDay(occurredOn, {
+              weekday: "short",
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+            }),
+          },
+          { label: "Catatan", value: note },
+        ].map(
+          ({ label, value }) =>
+            value && (
+              <div key={label} className="min-w-0">
+                <dt className="text-xs text-muted-foreground">{label}</dt>
+                <dd className="font-medium break-words">{value}</dd>
+              </div>
+            ),
+        )}
+      </dl>
+      <div className="flex flex-wrap items-center gap-2">
+        <p
+          ref={statusLine}
+          role="status"
+          tabIndex={-1}
+          className={cn(
+            "min-w-0 rounded-sm break-words text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+            status === "failed" && "text-destructive",
+          )}
+        >
+          {status === "saved" ? (
+            <>
+              Tersimpan.{" "}
+              <Link
+                href={`/keuangan?bulan=${occurredOn.slice(0, 7)}`}
+                className="text-foreground underline underline-offset-4"
+              >
+                Lihat di Keuangan
+              </Link>
+            </>
+          ) : status === "cancelled" ? (
+            "Dibatalkan."
+          ) : busy ? (
+            "Memproses..."
+          ) : (
+            (error ?? "Belum disimpan.")
+          )}
+        </p>
+        {status !== "saved" && status !== "cancelled" && (
+          <div className="ml-auto flex gap-2">
+            <Button
+              variant="outline"
+              aria-label={`Batal, ${what}`}
+              disabled={disabled || busy}
+              onClick={() => {
+                // A failed try may still have reached the database.
+                if (output) return run(deleteTransaction, "cancelled");
+                statusLine.current?.focus();
+                onOutput({ status: "cancelled" });
+              }}
+            >
+              Batal
+            </Button>
+            <Button
+              aria-label={`Simpan ${what}`}
+              disabled={disabled || busy}
+              onClick={() => run(saveTransaction, "saved")}
+            >
+              Simpan
+            </Button>
+          </div>
+        )}
+      </div>
+    </Result>
+  );
+}
+
 const formatPeriod = (from: string, to: string) => {
   const end = formatDay(to, { dateStyle: "medium" });
   return from === to ? end : `${formatDay(from)} sampai ${end}`;
@@ -153,7 +315,7 @@ function Result({
 }: {
   icon: LucideIcon;
   title: string;
-  href: string;
+  href?: string;
   children: ReactNode;
 }) {
   return (
@@ -164,9 +326,11 @@ function Result({
       <div className="flex items-start gap-2">
         <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
         <p className="min-w-0 flex-1 font-medium break-words">{title}</p>
-        <Link href={href} className="shrink-0 underline underline-offset-4">
-          Buka
-        </Link>
+        {href && (
+          <Link href={href} className="shrink-0 underline underline-offset-4">
+            Buka
+          </Link>
+        )}
       </div>
       {children}
     </section>

@@ -31,7 +31,7 @@ Open source, bisa dijalankan sendiri, dan data sepenuhnya milik Anda.
 - **Proyek:** status, tanggal mulai dan selesai, penanda terlambat, dan tautan repositori GitHub. Halaman detailnya mengumpulkan transaksi dan meeting tiap proyek, lengkap dengan selisih pemasukan dan pengeluarannya.
 - **Catatan:** kumpulkan ide dalam kotak per topik. Isinya teks atau tautan, dengan tag, warna, sematan, arsip, dan pencarian dari semua kotak.
 - **Profil:** ganti nama dan password dari menu akun di kanan atas.
-- **AI:** tanya jawab lewat [9router](https://github.com/decolua/9router) atau API lain yang kompatibel dengan OpenAI. Alamat, kunci, dan modelnya diatur di halaman Pengaturan. Untuk menjawab, AI bisa membaca keuangan, jadwal, proyek, dan catatan Anda, lalu menampilkannya sebagai kartu. Data yang dibaca dikirim ke server AI yang Anda atur. AI tidak bisa mengubah data, dan percakapan tidak disimpan.
+- **AI:** tanya jawab lewat [9router](https://github.com/decolua/9router) atau API lain yang kompatibel dengan OpenAI. Alamat, kunci, dan modelnya diatur di halaman Pengaturan. Untuk menjawab, AI bisa membaca keuangan, jadwal, proyek, dan catatan Anda, lalu menampilkannya sebagai kartu. AI juga bisa menyiapkan pemasukan dan pengeluaran, misalnya dari "catat makan siang 50 ribu", dan transaksinya baru tersimpan setelah Anda menekan Simpan. Selain itu AI tidak bisa mengubah data. Data yang dibaca dan nama kategori keuangan Anda dikirim ke server AI yang Anda atur. Percakapan tidak disimpan.
 - **Nyaman dipakai:** mode terang dan gelap, serta tampilan yang menyesuaikan ponsel.
 - **Data terpisah per pengguna:** dijaga Row Level Security di database dan diuji otomatis.
 
@@ -155,6 +155,7 @@ supabase/
 - [x] Proyek, terhubung ke transaksi dan meeting
 - [x] Catatan
 - [x] Tanya jawab dengan AI, lewat 9router atau API sejenis
+- [x] Catat transaksi lewat AI
 - [ ] Meeting berulang
 - [ ] Pencarian dan ekspor transaksi
 

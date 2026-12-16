@@ -41,6 +41,12 @@ export async function POST(request: Request) {
           if (chunk.type === "error" || chunk.type === "abort") answered = true;
           if (chunk.type === "text-delta" && chunk.delta.trim())
             answered = true;
+          // The card is the answer, the AI waits for the user after it.
+          if (
+            chunk.type === "tool-input-available" &&
+            chunk.toolName === "addTransaction"
+          )
+            answered = true;
           writer.write(chunk);
         }
         if (!answered) throw new AiError("AI tidak memberi jawaban.");

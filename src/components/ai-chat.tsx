@@ -1,14 +1,14 @@
 "use client";
 
 import { Chat, useChat } from "@ai-sdk/react";
-import { DefaultChatTransport, isTextUIPart } from "ai";
+import { DefaultChatTransport } from "ai";
 import {
   ArrowUp,
   CalendarDays,
-  FolderKanban,
   Menu,
   Mic,
   Paperclip,
+  ReceiptText,
   Search,
   Settings,
   Sparkles,
@@ -20,7 +20,7 @@ import {
 import Link from "next/link";
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 
-import { AiResult, hasResult, lookingUp } from "@/components/ai-result";
+import { AiResult, hasResult, isCard, lookingUp } from "@/components/ai-result";
 import { CARD } from "@/components/dashboard-card";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -32,6 +32,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { describeTransaction, type CardOutput } from "@/lib/ai";
 import type { AiMessage } from "@/lib/ai-server";
 import { cn } from "@/lib/utils";
 
@@ -43,10 +44,7 @@ const SUGGESTIONS = [
     text: "Berapa pengeluaran saya bulan ini, dan paling banyak untuk apa?",
   },
   { icon: CalendarDays, text: "Ada meeting apa saja dalam 7 hari ke depan?" },
-  {
-    icon: FolderKanban,
-    text: "Proyek mana yang perlu segera saya perhatikan?",
-  },
+  { icon: ReceiptText, text: "Catat pengeluaran makan siang 50 ribu hari ini" },
 ];
 
 const WRITING = "Sedang menulis...";
@@ -79,9 +77,25 @@ const newChat = (): AiChat => new Chat({ transport });
 
 const textOf = ({ parts }: AiMessage) =>
   parts
-    .filter(isTextUIPart)
-    .map(({ text }) => text)
+    .map((part) =>
+      isCard(part)
+        ? describeTransaction(part.input, part.output?.status)
+        : part.type === "text" && part.text,
+    )
+    .filter(Boolean)
     .join("\n\n");
+
+// Not addToolOutput: some models reuse their call ids, which would change an older card.
+function setCard(chat: AiChat, id: string, output: CardOutput) {
+  chat.messages = chat.messages.map((message) => ({
+    ...message,
+    parts: message.parts.map((part) =>
+      isCard(part) && part.input.id === id
+        ? { ...part, state: "output-available", output }
+        : part,
+    ),
+  }));
+}
 
 const isAnswering = ({ status }: Pick<AiChat, "status">) =>
   status === "submitted" || status === "streaming";
@@ -175,6 +189,7 @@ export function AiChat({
                   key={message.id}
                   message={message}
                   answering={answering && message === last}
+                  onCard={(id, output) => setCard(active, id, output)}
                 />
               ))}
               {answering && last.role === "user" && <Message answering />}
@@ -188,14 +203,17 @@ export function AiChat({
             <p role="alert" className="min-w-0 break-words text-destructive">
               {error && explain(error, answered)}
             </p>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={!!problem}
-              onClick={() => active.regenerate()}
-            >
-              Coba lagi
-            </Button>
+            {/* A new answer would replace a card that may be saved already. */}
+            {!last.parts.some(isCard) && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!!problem}
+                onClick={() => active.regenerate()}
+              >
+                Coba lagi
+              </Button>
+            )}
           </div>
         )}
         <Composer
@@ -358,8 +376,9 @@ function Welcome({
             Ada yang bisa saya bantu hari ini?
           </p>
           <p className="mx-auto mt-2 max-w-prose text-muted-foreground">
-            AI bisa membaca keuangan, jadwal, proyek, dan catatan Anda. Data
-            yang dibaca dikirim ke server AI di Pengaturan.
+            AI bisa membaca keuangan, jadwal, proyek, dan catatan Anda, serta
+            menyiapkan transaksi untuk Anda simpan. Data yang dibaca dikirim ke
+            server AI di Pengaturan.
           </p>
         </div>
         <ul className="grid w-full gap-4 @xl:grid-cols-3">
@@ -388,9 +407,11 @@ function Welcome({
 function Message({
   message,
   answering,
+  onCard,
 }: {
   message?: AiMessage;
   answering: boolean;
+  onCard?: (id: string, output: CardOutput) => void;
 }) {
   const mine = message?.role === "user";
   const Icon = mine ? User : Sparkles;
@@ -420,7 +441,12 @@ function Message({
               {part.text.trim()}
             </p>
           ) : (
-            <AiResult key={index} part={part} />
+            <AiResult
+              key={index}
+              part={part}
+              disabled={answering}
+              onOutput={onCard}
+            />
           ),
         )}
         {answering && !(current?.type === "text" && current.text.trim()) && (

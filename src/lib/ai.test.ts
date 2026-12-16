@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { errorMessage, guardReply, parseBaseUrl, parseChat } from "./ai.ts";
+import {
+  describeTransaction,
+  errorMessage,
+  guardReply,
+  parseBaseUrl,
+  parseChat,
+} from "./ai.ts";
 
 test("cleans up the API address and adds the missing /v1", () => {
   for (const value of [
@@ -71,6 +77,32 @@ test("accepts only a chat that ends with a question from the user", () => {
     { messages: [null] },
   ])
     assert.equal(parseChat(body), null);
+});
+
+test("tells the AI what happened to a transaction it prepared", () => {
+  const lunch = {
+    type: "expense" as const,
+    amount: 50_000,
+    category: "Makan",
+    note: "makan siang",
+    occurredOn: "2026-12-16",
+  };
+  const describe = (...args: Parameters<typeof describeTransaction>) =>
+    describeTransaction(...args).replace(/\s/g, " ");
+
+  assert.equal(
+    describe(lunch, "saved"),
+    '[Kartu transaksi, sudah disimpan: pengeluaran Rp 50.000, kategori "Makan", catatan "makan siang", tanggal 2026-12-16]',
+  );
+  assert.equal(
+    describe({ ...lunch, type: "income", category: "", note: "" }, "cancelled"),
+    "[Kartu transaksi, dibatalkan: pemasukan Rp 50.000, tanggal 2026-12-16]",
+  );
+  for (const status of [undefined, "busy", "failed"] as const)
+    assert.match(
+      describe(lunch, status),
+      /^\[Kartu transaksi, belum disimpan:/,
+    );
 });
 
 /** A server that never closes the connection, and repeats its last part forever. */

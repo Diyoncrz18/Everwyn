@@ -23,11 +23,46 @@ export const period = z
     message: "from tidak boleh setelah to, dan paling lama satu tahun.",
   });
 
+/** The same limits as the form on the finance page. */
+export const newTransaction = z
+  .object({
+    type: z.enum(["income", "expense"]),
+    amount: z
+      .int()
+      .min(1)
+      .max(999_999_999_999)
+      .describe(
+        "Rupiah, angka bulat: 50 ribu adalah 50000, 1,5 jt adalah 1500000",
+      ),
+    category: z
+      .string()
+      .max(60)
+      .describe("Satu atau dua kata, boleh kosong kalau tidak jelas"),
+    note: z.string().max(200).describe("Keterangan singkat, boleh kosong"),
+    occurredOn: day.refine((value) => value <= toDateString(new Date()), {
+      message: "Transaksi tidak bisa dicatat untuk tanggal setelah hari ini.",
+    }),
+  })
+  // One row id for every card, so saving it twice cannot add a second row.
+  .transform((input) => ({ ...input, id: crypto.randomUUID() }));
+
 /**
- * What the AI can look up by itself. Only reads, and the database shows it
- * nothing but the rows of the signed-in user.
+ * What the AI can do by itself: look things up, and prepare a transaction that
+ * only the user can save. The database shows it nothing but the rows of the
+ * signed-in user.
  */
 export const createTools = (supabase: SupabaseClient<Database>) => ({
+  // Without execute: the AI stops here and the card waits for the user.
+  addTransaction: tool({
+    description:
+      "Menyiapkan satu pemasukan atau pengeluaran baru sebagai kartu. Baru tersimpan setelah pengguna menekan Simpan di kartu itu.",
+    inputSchema: newTransaction,
+    outputSchema: z.object({
+      status: z.enum(["busy", "failed", "saved", "cancelled"]),
+      error: z.string().optional(),
+    }),
+  }),
+
   readFinance: tool({
     description:
       "Membaca keuangan pengguna dalam rentang tanggal: total pemasukan dan pengeluaran, pengeluaran per kategori, dan paling banyak 100 transaksi terbaru. Nilainya rupiah.",
