@@ -10,21 +10,27 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export function AiSettings({
+  example,
   saved,
 }: {
+  example: string;
   saved?: { baseUrl: string; model: string; hasKey: boolean };
 }) {
+  const [saves, setSaves] = useState(0);
+
+  async function save(form: FormData) {
+    const error = await saveAi(form);
+    if (!error) setSaves((saves) => saves + 1);
+    return error;
+  }
+
   return (
     <div className="grid gap-6">
       <p className="text-muted-foreground">
         Jalankan 9router, buka dashboard-nya, lalu salin alamat dan kuncinya
         dari menu Endpoint.
       </p>
-      <SettingsForm
-        action={saveAi}
-        submit="Simpan"
-        done="Pengaturan tersimpan."
-      >
+      <SettingsForm action={save} submit="Simpan" done="Pengaturan tersimpan.">
         <div className="grid basis-full gap-4">
           <InputField
             label="Alamat API"
@@ -32,7 +38,7 @@ export function AiSettings({
             inputMode="url"
             autoComplete="off"
             defaultValue={saved?.baseUrl}
-            placeholder="http://localhost:20128/v1"
+            placeholder={example}
             required
           />
           <div className="grid gap-2">
@@ -40,7 +46,8 @@ export function AiSettings({
               label="Kunci API"
               name="api_key"
               type="password"
-              autoComplete="off"
+              // With "off", browsers may fill in the password of Everwyn.
+              autoComplete="new-password"
               aria-describedby="ai-key-hint"
               placeholder={
                 saved?.hasKey ? "Tersimpan. Isi untuk mengganti" : undefined
@@ -66,7 +73,7 @@ export function AiSettings({
       </SettingsForm>
       {saved && (
         <div className="flex flex-wrap items-center gap-2 border-t pt-6">
-          <TestButton key={`${saved.baseUrl} ${saved.model}`} />
+          <TestButton key={saves} />
           <FormDialog
             title="Hapus koneksi AI?"
             action={deleteAi}

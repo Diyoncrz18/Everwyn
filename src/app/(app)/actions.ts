@@ -3,7 +3,15 @@
 import { revalidatePath } from "next/cache";
 
 import { parseBaseUrl } from "@/lib/ai";
-import { allowHttp, askAi, explain, HTTPS_ONLY, loadAi } from "@/lib/ai-server";
+import {
+  allowHttp,
+  askAi,
+  EXAMPLE_URL,
+  explain,
+  HTTPS_ONLY,
+  keyContext,
+  loadAi,
+} from "@/lib/ai-server";
 import { TIME_ZONE } from "@/lib/format";
 import { parseRepo } from "@/lib/github";
 import { parseTags } from "@/lib/notes";
@@ -216,17 +224,22 @@ export async function saveAi(form: FormData): Promise<SaveResult> {
   if (!base_url)
     return parseBaseUrl(address, true)
       ? HTTPS_ONLY
-      : "Alamat API tidak valid. Contoh: http://localhost:20128/v1.";
+      : `Alamat API tidak valid. Contoh: ${EXAMPLE_URL}.`;
   const model = text(form, "model");
   if (!model) return "Model wajib diisi.";
   if (model.length > 200) return "Nama model paling panjang 200 karakter.";
 
   const key = text(form, "api_key");
+  // Copied text can hide characters that a request header cannot carry.
+  if (/[^\x21-\x7e]/.test(key))
+    return "Kunci API berisi karakter yang tidak dikenal. Salin ulang kuncinya.";
   const secret = process.env.AI_KEY_SECRET;
   if (key && !secret)
     return "AI_KEY_SECRET belum diisi di server, jadi kunci tidak bisa disimpan dengan aman.";
 
   const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getClaims();
+  if (!auth) return "Sesi Anda berakhir. Masuk lagi.";
   const { data: saved, error: loadError } = await supabase
     .from("ai_settings")
     .select("base_url")
@@ -240,7 +253,10 @@ export async function saveAi(form: FormData): Promise<SaveResult> {
     {
       base_url,
       model,
-      api_key: key && secret ? encrypt(key, secret, origin) : keptKey,
+      api_key:
+        key && secret
+          ? encrypt(key, secret, keyContext(auth.claims.sub, base_url))
+          : keptKey,
     },
     { onConflict: "user_id" },
   );

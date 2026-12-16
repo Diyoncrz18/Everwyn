@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { AiSettings } from "@/components/ai-settings";
 import { DashboardCard } from "@/components/dashboard-card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { listModels, loadAi } from "@/lib/ai-server";
+import { EXAMPLE_URL, listModels, loadAi } from "@/lib/ai-server";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Pengaturan | Everwyn" };
@@ -35,6 +35,9 @@ async function Settings() {
       <h1 className="text-xl font-medium">Pengaturan</h1>
       <DashboardCard title="Koneksi AI" icon={Sparkles} contentClassName="p-6">
         <AiSettings
+          // Next.js keeps hidden pages, so another user must start empty.
+          key={auth.claims.sub}
+          example={EXAMPLE_URL}
           saved={
             data
               ? {

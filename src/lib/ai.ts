@@ -48,7 +48,24 @@ export function parseChat(body: unknown): ChatMessage[] | null {
     if (content.length > MAX_LENGTH[role as ChatMessage["role"]]) return null;
     messages.push({ role, content });
   }
+  // Some models refuse a chat that starts with an answer.
+  if (messages[0]?.role === "assistant") messages.shift();
   return messages.at(-1)?.role === "user" ? messages : null;
+}
+
+// The server can be anyone's, so what it sends must not fill the memory.
+const MAX_TEXT = 1_000_000;
+
+/** At most the first million characters. */
+export async function readText(body: ReadableStream<Uint8Array> | null) {
+  const decoder = new TextDecoder();
+  let text = "";
+  if (body)
+    for await (const chunk of body) {
+      text += decoder.decode(chunk, { stream: true });
+      if (text.length >= MAX_TEXT) break;
+    }
+  return text.slice(0, MAX_TEXT);
 }
 
 /** Reads the text out of a streamed answer (server-sent events). */
@@ -58,7 +75,13 @@ export async function* readReply(body: ReadableStream<Uint8Array>) {
   for await (const chunk of body) {
     const lines = (rest + decoder.decode(chunk, { stream: true })).split("\n");
     rest = lines.pop() ?? "";
-    for (const line of lines) yield* textOf(line);
+    for (const line of lines) {
+      // Some servers keep the connection open after this.
+      if (/^data: ?\[DONE\]/.test(line)) return;
+      yield* textOf(line);
+    }
+    if (rest.length > MAX_TEXT)
+      throw new AiError("Jawaban AI tidak bisa dibaca.");
   }
   yield* textOf(rest);
 }

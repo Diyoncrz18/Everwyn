@@ -7,6 +7,7 @@ import {
   errorMessage,
   parseBaseUrl,
   readReply,
+  readText,
   type ChatMessage,
 } from "@/lib/ai";
 import { isPublicAddress } from "@/lib/public-address";
@@ -25,12 +26,20 @@ export const HTTPS_ONLY =
 const SYSTEM_PROMPT =
   "Anda asisten di aplikasi Everwyn. Jawab singkat dalam bahasa yang dipakai pengguna, dengan teks biasa tanpa Markdown. Anda tidak bisa melihat data keuangan, jadwal, proyek, atau catatan pengguna. Katakan itu kalau ditanya.";
 
+export const EXAMPLE_URL = allowHttp
+  ? "http://localhost:20128/v1"
+  : "https://9router.contoh.com/v1";
+
+/** A saved key only opens for the same user and server. */
+export const keyContext = (userId: string, baseUrl: string) =>
+  `${userId} ${new URL(baseUrl).origin}`;
+
 /** The signed-in user's connection, or why it cannot be used. */
 export async function loadAi(): Promise<{ ai: Ai } | { problem: string }> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("ai_settings")
-    .select("base_url, model, api_key")
+    .select("user_id, base_url, model, api_key")
     .maybeSingle();
   if (error) return { problem: `Gagal memuat pengaturan AI: ${error.message}` };
   if (!data) return { problem: "AI belum diatur." };
@@ -44,7 +53,7 @@ export async function loadAi(): Promise<{ ai: Ai } | { problem: string }> {
     decrypt(
       data.api_key,
       process.env.AI_KEY_SECRET ?? "",
-      new URL(baseUrl).origin,
+      keyContext(data.user_id, baseUrl),
     );
   if (data.api_key && !apiKey)
     return {
@@ -70,7 +79,9 @@ export async function askAi(
     signal,
   });
   if (!response.ok || !response.body)
-    throw new AiError(errorMessage(response.status, await response.text()));
+    throw new AiError(
+      errorMessage(response.status, await readText(response.body)),
+    );
 
   const reply = readReply(response.body);
   const first = await reply.next();
@@ -94,7 +105,7 @@ export async function listModels(ai: Ai): Promise<string[]> {
     const response = await request(ai, "/models", {
       signal: AbortSignal.timeout(5_000),
     });
-    const { data } = await response.json();
+    const { data } = JSON.parse(await readText(response.body));
     return [...new Set<string>(data.map(({ id }: { id: string }) => id))];
   } catch {
     return [];

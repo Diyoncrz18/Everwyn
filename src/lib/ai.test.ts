@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { errorMessage, parseBaseUrl, parseChat, readReply } from "./ai.ts";
+import {
+  errorMessage,
+  parseBaseUrl,
+  parseChat,
+  readReply,
+  readText,
+} from "./ai.ts";
 
 test("cleans up the API address and adds the missing /v1", () => {
   for (const value of [
@@ -58,6 +64,8 @@ test("accepts only a chat that ends with a question from the user", () => {
     user,
   ]);
   assert.equal(parseChat({ messages: Array(45).fill(user) })?.length, 20);
+  const long = [...Array(22).fill([user, assistant]).flat(), user];
+  assert.deepEqual(parseChat({ messages: long })?.[0], user);
   for (const body of [
     null,
     {},
@@ -106,4 +114,42 @@ test("keeps an unfinished last line and reports an error midway", async () => {
     replyOf(`${last}\n\ndata: {"error":{"message":"Kuota habis"}}\n\n`, 9),
     { message: "9router: Kuota habis" },
   );
+});
+
+/** A server that never closes the connection, and repeats its last part forever. */
+const endless = (...parts: string[]) => {
+  let sent = 0;
+  let closed = false;
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      await new Promise((resolve) => setTimeout(resolve));
+      const part = parts[Math.min(sent++, parts.length - 1)];
+      controller.enqueue(new TextEncoder().encode(part));
+    },
+    cancel: () => void (closed = true),
+  });
+  return { body, isClosed: () => closed };
+};
+
+test("stops at [DONE], even when the connection stays open", async () => {
+  const { body, isClosed } = endless(
+    'data: {"choices":[{"delta":{"content":"ok"}}]}\n\n',
+    "data: [DONE]\n\n",
+    ": ping\n\n",
+  );
+  assert.deepEqual(await Array.fromAsync(readReply(body)), ["ok"]);
+  assert.equal(isClosed(), true);
+});
+
+test("does not collect an endless line or body", async () => {
+  const line = endless("x".repeat(300_000));
+  await assert.rejects(Array.fromAsync(readReply(line.body)), {
+    message: "Jawaban AI tidak bisa dibaca.",
+  });
+  assert.equal(line.isClosed(), true);
+
+  const page = endless("x".repeat(300_000));
+  assert.equal((await readText(page.body)).length, 1_000_000);
+  assert.equal(page.isClosed(), true);
+  assert.equal(await readText(null), "");
 });
