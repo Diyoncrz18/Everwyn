@@ -43,16 +43,18 @@ export function AddTransaction({
   today,
   projects,
   projectId,
+  variant,
 }: {
   today: string;
   projects: ProjectOption[];
   projectId?: string;
+  variant?: ComponentProps<typeof Button>["variant"];
 }) {
   return (
     <FormDialog
       title="Tambah transaksi"
       action={saveTransaction}
-      trigger={<AddButton>Tambah transaksi</AddButton>}
+      trigger={<AddButton variant={variant}>Tambah transaksi</AddButton>}
     >
       <TransactionFields
         today={today}
@@ -657,9 +659,13 @@ function ProjectField({
   );
 }
 
-function AddButton({ children, ...props }: ComponentProps<typeof Button>) {
+function AddButton({
+  children,
+  variant = "outline",
+  ...props
+}: ComponentProps<typeof Button>) {
   return (
-    <Button variant="outline" {...props}>
+    <Button variant={variant} {...props}>
       <Plus />
       {children}
     </Button>

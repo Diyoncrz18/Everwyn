@@ -24,7 +24,7 @@ Open source, bisa dijalankan sendiri, dan data sepenuhnya milik Anda.
 ## Fitur
 
 - **Dasbor:** arus kas, pengeluaran per kategori, meeting mendatang, dan proyek dalam satu layar.
-- **Keuangan:** catat pemasukan dan pengeluaran, lihat ringkasan per bulan, dan saring menurut jenisnya.
+- **Keuangan:** catat pemasukan dan pengeluaran, bandingkan dengan bulan lalu, lihat tren 6 sampai 12 bulan, dan telusuri per kategori.
 - **Jadwal:** kalender dengan tampilan bulan, minggu, hari, dan agenda, plus kategori berwarna.
 - **Proyek:** status, tanggal mulai dan selesai, penanda terlambat, dan tautan repositori GitHub. Halaman detailnya mengumpulkan transaksi dan meeting tiap proyek, lengkap dengan selisih pemasukan dan pengeluarannya.
 - **Catatan:** tempat menulis ide bisnis atau apa pun, dengan warna, pencarian, dan simpan otomatis.

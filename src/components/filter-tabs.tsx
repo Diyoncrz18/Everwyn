@@ -18,6 +18,7 @@ export function FilterTabs({
         <Link
           key={item.href}
           href={item.href}
+          scroll={false}
           aria-current={item.active ? "page" : undefined}
           className={buttonVariants({
             variant: item.active ? "default" : "ghost",

@@ -59,3 +59,39 @@ export function TickDial({ shares }: { shares: number[] }) {
     </svg>
   );
 }
+
+/** Small bars around a zero line, with the last one emphasized. */
+export function TickTrend({
+  values,
+  title,
+}: {
+  values: number[];
+  title: string;
+}) {
+  const height = 32;
+  const top = Math.max(0, ...values);
+  const scale = height / (top - Math.min(0, ...values) || 1);
+  return (
+    <svg
+      role="img"
+      viewBox={`0 0 ${values.length * 9} ${height}`}
+      className="h-8 shrink-0"
+    >
+      <title>{title}</title>
+      {values.map((value, index) => (
+        <rect
+          key={index}
+          x={index * 9 + 3}
+          y={Math.min((top - Math.max(value, 0)) * scale, height - 1)}
+          width={3}
+          height={Math.max(Math.abs(value) * scale, 1)}
+          className={
+            index === values.length - 1
+              ? "fill-foreground"
+              : "fill-foreground/25"
+          }
+        />
+      ))}
+    </svg>
+  );
+}
