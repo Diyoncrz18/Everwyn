@@ -14,6 +14,7 @@ import { usePathname } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
 import { signOut } from "@/app/login/actions";
+import { Logo } from "@/components/logo";
 import {
   Sidebar,
   SidebarContent,
@@ -40,12 +41,7 @@ export function AppSidebar({ user }: { user: ReactNode }) {
   return (
     <Sidebar variant="inset" collapsible="icon">
       <SidebarHeader className="flex-row items-center gap-2 pb-4">
-        <span
-          aria-hidden
-          className="grid size-8 shrink-0 place-items-center rounded-md bg-primary text-sm font-semibold text-primary-foreground"
-        >
-          E
-        </span>
+        <Logo />
         <span className="text-base leading-tight font-medium group-data-[collapsible=icon]:hidden">
           Everwyn
           <span className="block text-xs font-normal text-muted-foreground">

@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="src/app/icon.svg" alt="" width="88">
+
 # Everwyn
 
 **Keuangan, jadwal meeting, dan proyek pribadi Anda di satu tempat.**
