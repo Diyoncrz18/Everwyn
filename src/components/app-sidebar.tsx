@@ -5,6 +5,7 @@ import {
   FolderKanban,
   LayoutDashboard,
   LogOut,
+  NotebookPen,
   Sparkles,
   Wallet,
 } from "lucide-react";
@@ -31,6 +32,7 @@ const ITEMS = [
   { title: "Keuangan", href: "/keuangan", icon: Wallet },
   { title: "Jadwal", href: "/jadwal", icon: CalendarDays },
   { title: "Proyek", href: "/proyek", icon: FolderKanban },
+  { title: "Catatan", href: "/catatan", icon: NotebookPen },
   { title: "AI", href: "/ai", icon: Sparkles },
 ];
 

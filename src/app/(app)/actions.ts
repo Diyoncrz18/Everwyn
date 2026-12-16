@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import type { Tables } from "@/lib/database.types";
 import { TIME_ZONE } from "@/lib/format";
 import { parseRepo } from "@/lib/github";
 import { createClient } from "@/lib/supabase/server";
@@ -128,6 +129,35 @@ export async function deleteProject(form: FormData): Promise<SaveResult> {
   const supabase = await createClient();
   const { error } = await supabase
     .from("projects")
+    .delete()
+    .eq("id", text(form, "id"));
+  return finish(error);
+}
+
+export async function saveNote({
+  id,
+  title,
+  content,
+  color,
+}: Pick<
+  Tables<"notes">,
+  "id" | "title" | "content" | "color"
+>): Promise<SaveResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.from("notes").upsert({
+    id,
+    title,
+    content,
+    color,
+    updated_at: new Date().toISOString(),
+  });
+  return finish(error);
+}
+
+export async function deleteNote(form: FormData): Promise<SaveResult> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("notes")
     .delete()
     .eq("id", text(form, "id"));
   return finish(error);
