@@ -1,12 +1,10 @@
 import {
   ArrowRight,
   CalendarDays,
-  ChartPie,
   FolderKanban,
   Lightbulb,
   ReceiptText,
   TrendingUp,
-  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -17,9 +15,11 @@ import { AddMeeting, AddProject, AddTransaction } from "@/components/forms";
 import { CashflowChart } from "@/components/cashflow-chart";
 import { CARD, DashboardCard } from "@/components/dashboard-card";
 import { DeskIllustration } from "@/components/desk-illustration";
+import { ExpenseCard } from "@/components/expense-card";
 import { PeriodSelect } from "@/components/period-select";
 import { ProjectTable } from "@/components/project-table";
-import { SEGMENT_BG, TickBar, TickDial } from "@/components/tick-meter";
+import { Change, Legend } from "@/components/stats";
+import { SEGMENT_BG, TickBar } from "@/components/tick-meter";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -28,7 +28,6 @@ import {
   cashflowStart,
   groupDays,
   parsePeriod,
-  percentChange,
   summarizeCashflow,
   topCategories,
 } from "@/lib/cashflow";
@@ -231,50 +230,13 @@ async function Dashboard({
           <Empty>{`Belum ada transaksi dalam ${period} hari terakhir.`}</Empty>
         )}
       </DashboardCard>
-      <DashboardCard
-        title="Pengeluaran per kategori"
-        icon={ChartPie}
+      <ExpenseCard
+        categories={categories}
+        expense={current.expense}
+        previous={previous.expense}
+        note={comparison}
         className="col-span-12 lg:col-span-4"
-        contentClassName="flex flex-col justify-between gap-6 p-6"
-      >
-        <div className="relative mx-auto aspect-square w-full max-w-60">
-          <TickDial
-            shares={categories.map(({ total }) => total / current.expense)}
-          />
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-center">
-            <span className="rounded-full bg-muted p-2.5">
-              <Wallet className="size-4" />
-            </span>
-            <p className="text-xs text-muted-foreground">Total pengeluaran</p>
-            <p className="text-lg font-semibold">
-              {formatRupiah(current.expense)}
-            </p>
-          </div>
-        </div>
-        <div className="space-y-3">
-          <Change
-            current={current.expense}
-            previous={previous.expense}
-            note={comparison}
-            lowerIsBetter
-          />
-          <ul className="space-y-3">
-            {categories.map(({ category, total }, index) => (
-              <li key={category} className="flex items-center gap-3">
-                <span
-                  aria-hidden
-                  className={cn("h-4 w-1 rounded-full", SEGMENT_BG[index])}
-                />
-                <span className="min-w-0 flex-1 truncate">{category}</span>
-                <span className="font-medium">{formatRupiah(total)}</span>
-                <span className="w-9 text-right text-muted-foreground">
-                  {Math.round((total / current.expense) * 100)}%
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </DashboardCard>
+      />
 
       <Stat
         icon={CalendarDays}
@@ -371,52 +333,6 @@ function IconBox({ icon: Icon }: { icon: LucideIcon }) {
     <span className="shrink-0 rounded-md border p-2.5">
       <Icon className="size-4" />
     </span>
-  );
-}
-
-function Legend({
-  className,
-  children,
-}: {
-  className: string;
-  children: ReactNode;
-}) {
-  return (
-    <span className="flex items-center gap-2">
-      <span aria-hidden className={cn("size-2 rounded-full", className)} />
-      {children}
-    </span>
-  );
-}
-
-function Change({
-  current,
-  previous,
-  note,
-  lowerIsBetter = false,
-}: {
-  current: number;
-  previous: number;
-  note: string;
-  lowerIsBetter?: boolean;
-}) {
-  const change = percentChange(current, previous);
-  if (change === null) return null;
-  const tone =
-    change === 0
-      ? "bg-muted text-foreground"
-      : change > 0 !== lowerIsBetter
-        ? GOOD
-        : BAD;
-
-  return (
-    <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-      <Badge className={tone}>
-        {change > 0 && "+"}
-        {change}%
-      </Badge>
-      {note}
-    </p>
   );
 }
 
