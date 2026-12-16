@@ -48,3 +48,11 @@ cross join (values
   ('Landing page klien', 'done', -10)
 ) as p (name, status, due_in)
 where u.email = 'demo@everwyn.test';
+
+update public.transactions t set project_id = p.id
+from public.projects p
+where p.user_id = t.user_id and p.name = 'Aplikasi kasir' and t.category in ('Proyek lepas', 'Peralatan');
+
+update public.meetings m set project_id = p.id
+from public.projects p
+where p.user_id = m.user_id and p.name = 'Aplikasi kasir' and m.title <> 'Diskusi rencana kuartal depan';

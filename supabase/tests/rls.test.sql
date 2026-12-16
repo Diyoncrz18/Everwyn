@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(27);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@example.test'),
@@ -38,6 +38,24 @@ select throws_ok($$insert into public.meeting_categories (name, color) values ('
 select throws_ok($$insert into public.projects (name, github_repo) values ('x', 'https://evil.test')$$, '23514', null, 'repositories must be owner/name');
 select throws_ok($$insert into public.projects (name, start_date, due_date) values ('x', '2026-01-02', '2026-01-01')$$, '23514', null, 'projects cannot end before they start');
 
+insert into public.projects (id, name) values
+  ('00000000-0000-0000-0000-0000000000d1', 'Kasir'), ('00000000-0000-0000-0000-0000000000d2', 'Batal');
+insert into public.transactions (type, amount, occurred_on, project_id) values
+  ('income', 500, '2025-01-01', '00000000-0000-0000-0000-0000000000d1'),
+  ('expense', 200, '2025-01-02', '00000000-0000-0000-0000-0000000000d1'),
+  ('expense', 7, '2025-01-03', '00000000-0000-0000-0000-0000000000d2');
+select results_eq(
+  $$select income, expense from public.project_totals where project_id = '00000000-0000-0000-0000-0000000000d1'$$,
+  $$values (500::numeric, 200::numeric)$$,
+  'project totals only count their own transactions'
+);
+delete from public.projects where name = 'Batal';
+select results_eq(
+  'select project_id from public.transactions where amount = 7',
+  'values (null::uuid)',
+  'deleting a project keeps its transactions'
+);
+
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}';
 
 select is_empty('select 1 from public.transactions', 'other user sees no transactions');
@@ -51,6 +69,11 @@ select throws_ok(
   $$insert into public.meetings (title, starts_at, ends_at, category_id) values ('x', now(), now() + interval '1 hour', '00000000-0000-0000-0000-0000000000c1')$$,
   '23503', null, 'cannot use a category of another user'
 );
+select is_empty('select 1 from public.project_totals', 'other user sees no project totals');
+select throws_ok(
+  $$insert into public.transactions (type, amount, occurred_on, project_id) values ('income', 1, '2026-01-01', '00000000-0000-0000-0000-0000000000d1')$$,
+  '23503', null, 'cannot use a project of another user'
+);
 select is_empty('select 1 from public.projects', 'other user sees no projects');
 select throws_ok(
   $$insert into public.projects (user_id, name) values ('00000000-0000-0000-0000-00000000000a', 'x')$$,
@@ -62,6 +85,8 @@ select throws_ok('select 1 from public.transactions', '42501', null, 'anonymous 
 select throws_ok($$select 1 from public.expense_by_category('2026-01-01', '2026-01-31')$$, '42501', null, 'anonymous cannot call the function');
 
 select throws_ok('select 1 from public.meeting_categories', '42501', null, 'anonymous cannot see categories');
+
+select throws_ok('select 1 from public.project_totals', '42501', null, 'anonymous cannot see project totals');
 
 select * from finish();
 rollback;

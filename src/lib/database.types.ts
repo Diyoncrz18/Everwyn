@@ -39,14 +39,14 @@ export type Database = {
                   ]
                 },"meetings": {
                   Row: {
-                    "category_id": string | null,"created_at": string,"ends_at": string,"id": string,"location": string | null,"notes": string | null,"starts_at": string,"title": string,"user_id": string
+                    "category_id": string | null,"created_at": string,"ends_at": string,"id": string,"location": string | null,"notes": string | null,"project_id": string | null,"starts_at": string,"title": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "category_id"?: string | null,"created_at"?: string,"ends_at": string,"id"?: string,"location"?: string | null,"notes"?: string | null,"starts_at": string,"title": string,"user_id"?: string
+                    "category_id"?: string | null,"created_at"?: string,"ends_at": string,"id"?: string,"location"?: string | null,"notes"?: string | null,"project_id"?: string | null,"starts_at": string,"title": string,"user_id"?: string
                   }
                   Update: {
-                    "category_id"?: string | null,"created_at"?: string,"ends_at"?: string,"id"?: string,"location"?: string | null,"notes"?: string | null,"starts_at"?: string,"title"?: string,"user_id"?: string
+                    "category_id"?: string | null,"created_at"?: string,"ends_at"?: string,"id"?: string,"location"?: string | null,"notes"?: string | null,"project_id"?: string | null,"starts_at"?: string,"title"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -54,6 +54,12 @@ export type Database = {
       columns: ["user_id","category_id"]
 isOneToOne: false
       referencedRelation: "meeting_categories"
+      referencedColumns: ["user_id","id"]
+    },{
+      foreignKeyName: "meetings_user_id_project_id_fkey"
+      columns: ["user_id","project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
       referencedColumns: ["user_id","id"]
     }
                   ]
@@ -73,17 +79,23 @@ isOneToOne: false
                   ]
                 },"transactions": {
                   Row: {
-                    "amount": number,"category": string | null,"created_at": string,"id": string,"note": string | null,"occurred_on": string,"type": string,"user_id": string
+                    "amount": number,"category": string | null,"created_at": string,"id": string,"note": string | null,"occurred_on": string,"project_id": string | null,"type": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"category"?: string | null,"created_at"?: string,"id"?: string,"note"?: string | null,"occurred_on": string,"type": string,"user_id"?: string
+                    "amount": number,"category"?: string | null,"created_at"?: string,"id"?: string,"note"?: string | null,"occurred_on": string,"project_id"?: string | null,"type": string,"user_id"?: string
                   }
                   Update: {
-                    "amount"?: number,"category"?: string | null,"created_at"?: string,"id"?: string,"note"?: string | null,"occurred_on"?: string,"type"?: string,"user_id"?: string
+                    "amount"?: number,"category"?: string | null,"created_at"?: string,"id"?: string,"note"?: string | null,"occurred_on"?: string,"project_id"?: string | null,"type"?: string,"user_id"?: string
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "transactions_user_id_project_id_fkey"
+      columns: ["user_id","project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["user_id","id"]
+    }
                   ]
                 }
           }
@@ -91,6 +103,14 @@ isOneToOne: false
             "daily_cashflow": {
                   Row: {
                     "expense": number | null,"income": number | null,"occurred_on": string,"transaction_count": number | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                },"project_totals": {
+                  Row: {
+                    "expense": number | null,"income": number | null,"project_id": string | null
                   }
                   ComputedFields: never
                   Relationships: [
