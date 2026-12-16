@@ -53,45 +53,21 @@ export function parseChat(body: unknown): ChatMessage[] | null {
   return messages.at(-1)?.role === "user" ? messages : null;
 }
 
-// The server can be anyone's, so what it sends must not fill the memory.
-const MAX_TEXT = 1_000_000;
-
-/** At most the first million characters. */
-export async function readText(body: ReadableStream<Uint8Array> | null) {
+/** Passes the reply on until it ends, and refuses one that never does. */
+export function guardReply(maxBytes: number) {
   const decoder = new TextDecoder();
-  let text = "";
-  if (body)
-    for await (const chunk of body) {
-      text += decoder.decode(chunk, { stream: true });
-      if (text.length >= MAX_TEXT) break;
-    }
-  return text.slice(0, MAX_TEXT);
-}
-
-/** Reads the text out of a streamed answer (server-sent events). */
-export async function* readReply(body: ReadableStream<Uint8Array>) {
-  const decoder = new TextDecoder();
-  let rest = "";
-  for await (const chunk of body) {
-    const lines = (rest + decoder.decode(chunk, { stream: true })).split("\n");
-    rest = lines.pop() ?? "";
-    for (const line of lines) {
+  let size = 0;
+  let end = "\n";
+  return new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      // The server can be anyone's, so what it sends must not fill the memory.
+      size += chunk.length;
+      if (size > maxBytes) throw new AiError("Jawaban AI terlalu panjang.");
+      controller.enqueue(chunk);
       // Some servers keep the connection open after this.
-      if (/^data: ?\[DONE\]/.test(line)) return;
-      yield* textOf(line);
-    }
-    if (rest.length > MAX_TEXT)
-      throw new AiError("Jawaban AI tidak bisa dibaca.");
-  }
-  yield* textOf(rest);
-}
-
-function* textOf(line: string) {
-  const data = line.startsWith("data:") ? line.slice(5).trim() : "";
-  if (!data || data === "[DONE]") return;
-
-  const { error, choices } = JSON.parse(data);
-  if (error) throw new AiError(errorMessage(502, data));
-  const text: unknown = choices?.[0]?.delta?.content;
-  if (typeof text === "string" && text) yield text;
+      end += decoder.decode(chunk, { stream: true });
+      if (/\ndata: ?\[DONE\]/.test(end)) controller.terminate();
+      end = end.slice(-20);
+    },
+  });
 }

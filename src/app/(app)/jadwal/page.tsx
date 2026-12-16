@@ -26,7 +26,7 @@ import {
   type View,
 } from "@/lib/calendar";
 import { addDays } from "@/lib/dates";
-import { TIME_ZONE, formatDay, toDateString } from "@/lib/format";
+import { formatDay, midnight, toDateString } from "@/lib/format";
 import { MEETING_COLUMNS, toMeeting } from "@/lib/meetings";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
@@ -60,7 +60,6 @@ async function Schedule({
   const date = parseDate(tanggal, today);
   // Every view shows part of this month's whole weeks, as does the mini calendar.
   const grid = monthGrid(date);
-  const midnight = (day: string) => `${day} 00:00 ${TIME_ZONE}`;
   const [visible, next, saved, projectRows] = await Promise.all([
     supabase
       .from("meetings")

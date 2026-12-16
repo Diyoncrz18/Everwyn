@@ -11,6 +11,9 @@ export const formatRupiah = (value: number) => rupiahFormat.format(value);
 export const toDateString = (date: Date) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(date);
 
+/** The start of a YYYY-MM-DD day in the app's time zone, for the database. */
+export const midnight = (day: string) => `${day} 00:00 ${TIME_ZONE}`;
+
 /** Formats a YYYY-MM-DD calendar date, which has no time zone. */
 export const formatDay = (
   date: string,

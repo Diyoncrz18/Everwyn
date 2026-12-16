@@ -1,5 +1,7 @@
 "use client";
 
+import { Chat, useChat } from "@ai-sdk/react";
+import { DefaultChatTransport, isTextUIPart } from "ai";
 import {
   ArrowUp,
   CalendarDays,
@@ -16,14 +18,9 @@ import {
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type KeyboardEvent,
-} from "react";
+import { useState, type FormEvent, type KeyboardEvent } from "react";
 
+import { AiResult, hasResult, lookingUp } from "@/components/ai-result";
 import { CARD } from "@/components/dashboard-card";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -35,26 +32,59 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import type { AiMessage } from "@/lib/ai-server";
 import { cn } from "@/lib/utils";
 
-type Message = { role: "user" | "assistant"; text: string };
-type Chat = {
-  id: number;
-  messages: Message[];
-  answering?: boolean;
-  error?: string;
-};
+type AiChat = Chat<AiMessage>;
 
 const SUGGESTIONS = [
-  { icon: Wallet, text: "Beri ide untuk menghemat pengeluaran bulanan." },
   {
-    icon: CalendarDays,
-    text: "Bantu saya menyusun agenda meeting dengan klien.",
+    icon: Wallet,
+    text: "Berapa pengeluaran saya bulan ini, dan paling banyak untuk apa?",
   },
-  { icon: FolderKanban, text: "Apa langkah awal untuk memulai proyek baru?" },
+  { icon: CalendarDays, text: "Ada meeting apa saja dalam 7 hari ke depan?" },
+  {
+    icon: FolderKanban,
+    text: "Proyek mana yang perlu segera saya perhatikan?",
+  },
 ];
 
 const WRITING = "Sedang menulis...";
+
+const transport = new DefaultChatTransport<AiMessage>({
+  api: "/api/ai/chat",
+  // Only the words, so the AI looks the data up again instead of trusting old figures.
+  prepareSendMessagesRequest: ({ messages }) => ({
+    body: {
+      messages: messages
+        .map((message) => ({
+          role: message.role,
+          content: textOf(message).slice(0, 50_000),
+        }))
+        .filter(({ content }) => content.trim()),
+    },
+  }),
+  async fetch(input, init) {
+    // Without a session the server redirects to the sign-in page.
+    const response = await fetch(input, { ...init, redirect: "manual" });
+    if (response.type === "opaqueredirect")
+      throw new Error(
+        "Sesi Anda berakhir. Muat ulang halaman lalu masuk lagi.",
+      );
+    return response;
+  },
+});
+
+const newChat = (): AiChat => new Chat({ transport });
+
+const textOf = ({ parts }: AiMessage) =>
+  parts
+    .filter(isTextUIPart)
+    .map(({ text }) => text)
+    .join("\n\n");
+
+const isAnswering = ({ status }: Pick<AiChat, "status">) =>
+  status === "submitted" || status === "streaming";
 
 // shortcut: chats live in this page only and are lost once Next.js drops it, store them when people ask for it.
 export function AiChat({
@@ -66,88 +96,35 @@ export function AiChat({
   model?: string;
   problem?: string;
 }) {
-  const [chats, setChats] = useState<Chat[]>([]);
-  const [activeId, setActiveId] = useState<number>();
+  const [chats, setChats] = useState<AiChat[]>([]);
+  const [active, setActive] = useState(newChat);
   const [draft, setDraft] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
-  const active = chats.find(({ id }) => id === activeId);
-  const last = active?.messages.at(-1);
-  const unanswered = last?.role === "user" ? last.text : undefined;
+  const { messages, status, error } = useChat({ chat: active });
+  const answering = isAnswering({ status });
+  const last = messages.at(-1);
+  const answered = last?.role === "assistant" && !!textOf(last);
 
-  const lastId = useRef(0);
-  const requests = useRef(new Map<number, AbortController>());
-  useEffect(() => {
-    const running = requests.current;
-    return () =>
-      running.forEach((request) =>
-        request.abort("Jawaban terputus karena Anda membuka halaman lain."),
-      );
-  }, []);
-
-  async function send(text: string, before = active?.messages ?? []) {
+  function send(text: string) {
     const question = text.trim();
-    if (!question || problem || active?.answering) return;
-
-    const id = active?.id ?? ++lastId.current;
-    const asked: Message[] = [...before, { role: "user", text: question }];
-    const update = (answer: string, rest: Omit<Chat, "id" | "messages">) =>
-      setChats((chats) =>
-        chats.map((chat) =>
-          chat.id === id
-            ? {
-                id,
-                messages:
-                  answer.trim() || rest.answering
-                    ? [...asked, { role: "assistant", text: answer }]
-                    : asked,
-                ...rest,
-              }
-            : chat,
-        ),
-      );
-
-    setChats((chats) => [
-      { id, messages: asked },
-      ...chats.filter((chat) => chat.id !== id),
-    ]);
-    update("", { answering: true });
-    setActiveId(id);
-
-    const request = new AbortController();
-    requests.current.set(id, request);
-    let answer = "";
-    const failure = await ask(asked, request.signal, (part) => {
-      answer += part;
-      update(answer, { answering: true });
-    });
-    requests.current.delete(id);
-    update(answer, {
-      error: request.signal.aborted ? request.signal.reason : failure,
-    });
+    if (!question || problem || answering) return;
+    setChats((chats) => [active, ...chats.filter((chat) => chat !== active)]);
+    active.sendMessage({ text: question });
   }
 
-  function stop(id: number) {
-    // No message to show, because the user asked for it.
-    requests.current.get(id)?.abort("");
+  function remove(chat: AiChat) {
+    chat.stop();
+    setChats((chats) => chats.filter((other) => other !== chat));
+    if (chat === active) setActive(newChat);
   }
 
-  function remove(id: number) {
-    stop(id);
-    setChats((chats) => chats.filter((chat) => chat.id !== id));
-  }
-
-  function open(id?: number) {
-    setActiveId(id);
+  function open(chat: AiChat) {
+    setActive(chat);
     setHistoryOpen(false);
   }
 
   const history = (
-    <History
-      chats={chats}
-      activeId={activeId}
-      onOpen={open}
-      onDelete={remove}
-    />
+    <History chats={chats} active={active} onOpen={open} onDelete={remove} />
   );
 
   return (
@@ -184,115 +161,85 @@ export function AiChat({
             <div className="min-h-0 flex-1">{history}</div>
           </SheetContent>
         </Sheet>
-        {active ? (
+        {last ? (
           // The reversed column keeps the newest message in view.
           <div
             key={active.id}
             role="log"
-            aria-busy={active.answering}
+            aria-busy={answering}
             className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto p-4 sm:p-6"
           >
             <ol className="mb-auto grid grid-cols-1 gap-4">
-              {active.messages.map((message, index) => (
-                <Bubble key={index} {...message} />
+              {messages.map((message) => (
+                <Message
+                  key={message.id}
+                  message={message}
+                  answering={answering && message === last}
+                />
               ))}
+              {answering && last.role === "user" && <Message answering />}
             </ol>
           </div>
         ) : (
           <Welcome title={welcome} disabled={!!problem} onPick={send} />
         )}
-        {active && (active.error || unanswered) && (
+        {last && !answering && (error || !answered) && (
           <div className="flex flex-wrap items-center gap-2 px-4 sm:px-5">
             <p role="alert" className="min-w-0 break-words text-destructive">
-              {active.error}
+              {error && explain(error, answered)}
             </p>
-            {unanswered && (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!!problem}
-                onClick={() => send(unanswered, active.messages.slice(0, -1))}
-              >
-                Coba lagi
-              </Button>
-            )}
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!!problem}
+              onClick={() => active.regenerate()}
+            >
+              Coba lagi
+            </Button>
           </div>
         )}
         <Composer
           draft={draft}
           status={problem ?? model}
           disabled={!!problem}
-          answering={active?.answering}
+          answering={answering}
           onDraft={setDraft}
           onSend={() => {
             setDraft("");
             send(draft);
           }}
-          onStop={() => active && stop(active.id)}
+          onStop={() => active.stop()}
         />
       </section>
     </Card>
   );
 }
 
-/** Passes on the answer while it is being written. Returns what went wrong, if anything. */
-async function ask(
-  messages: Message[],
-  signal: AbortSignal,
-  onPart: (text: string) => void,
-) {
-  let started = false;
-  try {
-    const response = await fetch("/api/ai/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        messages: messages.map(({ role, text }) => ({
-          role,
-          content: text.slice(0, 50_000),
-        })),
-      }),
-      // Without a session the server redirects to the sign-in page.
-      redirect: "manual",
-      signal,
-    });
-    if (response.type === "opaqueredirect")
-      return "Sesi Anda berakhir. Muat ulang halaman lalu masuk lagi.";
-    if (!response.ok || !response.body)
-      return String((await response.json()).error);
-
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) return;
-      started = true;
-      onPart(decoder.decode(value, { stream: true }));
-    }
-  } catch {
-    return started
-      ? "Jawaban terputus."
-      : "Pesan gagal dikirim. Periksa koneksi Anda lalu coba lagi.";
-  }
-}
+// The browser's own words for a broken connection are in English.
+const explain = (error: Error, answered: boolean) => {
+  if (!(error instanceof TypeError)) return error.message;
+  return answered
+    ? "Jawaban terputus."
+    : "Pesan gagal dikirim. Periksa koneksi Anda lalu coba lagi.";
+};
 
 function History({
   chats,
-  activeId,
+  active,
   onOpen,
   onDelete,
 }: {
-  chats: Chat[];
-  activeId?: number;
-  onOpen: (id?: number) => void;
-  onDelete: (id: number) => void;
+  chats: AiChat[];
+  active: AiChat;
+  onOpen: (chat: AiChat) => void;
+  onDelete: (chat: AiChat) => void;
 }) {
   const [query, setQuery] = useState("");
   const found = chats.filter(({ messages }) =>
     messages.some(
-      ({ role, text }) =>
-        role === "user" &&
-        text.toLowerCase().includes(query.trim().toLowerCase()),
+      (message) =>
+        message.role === "user" &&
+        textOf(message).toLowerCase().includes(query.trim().toLowerCase()),
     ),
   );
 
@@ -314,36 +261,14 @@ function History({
       </div>
       {found.length > 0 ? (
         <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto px-4">
-          {found.map(({ id, messages }) => (
-            <li
-              key={id}
-              className={cn(
-                "flex items-center rounded-md pr-2 hover:bg-muted",
-                id === activeId && "bg-muted",
-              )}
-            >
-              <button
-                type="button"
-                aria-current={id === activeId ? "true" : undefined}
-                onClick={() => onOpen(id)}
-                className="min-w-0 flex-1 rounded-md px-3 py-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                <span className="block truncate font-medium">
-                  {messages[0].text}
-                </span>
-                <span className="block truncate text-muted-foreground">
-                  {messages[messages.length - 1].text || WRITING}
-                </span>
-              </button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Hapus percakapan ${messages[0].text}`}
-                onClick={() => onDelete(id)}
-              >
-                <Trash2 />
-              </Button>
-            </li>
+          {found.map((chat) => (
+            <HistoryItem
+              key={chat.id}
+              chat={chat}
+              active={chat === active}
+              onOpen={() => onOpen(chat)}
+              onDelete={() => onDelete(chat)}
+            />
           ))}
         </ul>
       ) : (
@@ -355,11 +280,57 @@ function History({
         <p className="text-center text-xs text-muted-foreground">
           Percakapan tidak disimpan.
         </p>
-        <Button className="w-full" onClick={() => onOpen()}>
+        <Button className="w-full" onClick={() => onOpen(newChat())}>
           Percakapan baru
         </Button>
       </div>
     </div>
+  );
+}
+
+function HistoryItem({
+  chat,
+  active,
+  onOpen,
+  onDelete,
+}: {
+  chat: AiChat;
+  active: boolean;
+  onOpen: () => void;
+  onDelete: () => void;
+}) {
+  const { messages, status } = useChat({ chat });
+  const title = textOf(messages[0]);
+
+  return (
+    <li
+      className={cn(
+        "flex items-center rounded-md pr-2 hover:bg-muted",
+        active && "bg-muted",
+      )}
+    >
+      <button
+        type="button"
+        aria-current={active ? "true" : undefined}
+        onClick={onOpen}
+        className="min-w-0 flex-1 rounded-md px-3 py-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        <span className="block truncate font-medium">{title}</span>
+        <span className="block truncate text-muted-foreground">
+          {isAnswering({ status })
+            ? WRITING
+            : textOf(messages[messages.length - 1]) || "Belum dijawab."}
+        </span>
+      </button>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`Hapus percakapan ${title}`}
+        onClick={onDelete}
+      >
+        <Trash2 />
+      </Button>
+    </li>
   );
 }
 
@@ -386,6 +357,10 @@ function Welcome({
           <p className="text-base text-muted-foreground sm:text-lg">
             Ada yang bisa saya bantu hari ini?
           </p>
+          <p className="mx-auto mt-2 max-w-prose text-muted-foreground">
+            AI bisa membaca keuangan, jadwal, proyek, dan catatan Anda. Data
+            yang dibaca dikirim ke server AI di Pengaturan.
+          </p>
         </div>
         <ul className="grid w-full gap-4 @xl:grid-cols-3">
           {SUGGESTIONS.map(({ icon: Icon, text }) => (
@@ -409,9 +384,28 @@ function Welcome({
   );
 }
 
-function Bubble({ role, text }: Message) {
-  const mine = role === "user";
+/** Without a message, the AI has not started its answer yet. */
+function Message({
+  message,
+  answering,
+}: {
+  message?: AiMessage;
+  answering: boolean;
+}) {
+  const mine = message?.role === "user";
   const Icon = mine ? User : Sparkles;
+  const current = message?.parts.at(-1);
+  const source = lookingUp(current);
+  const bubble = cn(
+    "w-fit max-w-full rounded-md p-3 break-words whitespace-pre-wrap",
+    mine ? "justify-self-end bg-primary/5" : "bg-muted",
+  );
+
+  const parts = (message?.parts ?? []).filter((part) =>
+    part.type === "text" ? part.text.trim() : hasResult(part),
+  );
+  // Stopped or failed before there was anything to show.
+  if (parts.length === 0 && !answering) return null;
 
   return (
     <li className={cn("flex items-start gap-3", mine && "flex-row-reverse")}>
@@ -419,14 +413,20 @@ function Bubble({ role, text }: Message) {
         <Icon aria-hidden className="size-4" />
         <span className="sr-only">{mine ? "Anda" : "AI"}</span>
       </span>
-      <p
-        className={cn(
-          "max-w-prose min-w-0 rounded-md p-3 break-words whitespace-pre-wrap",
-          mine ? "bg-primary/5" : "bg-muted",
+      <div className="grid max-w-prose min-w-0 flex-1 grid-cols-1 gap-2">
+        {parts.map((part, index) =>
+          part.type === "text" ? (
+            <p key={index} className={bubble}>
+              {part.text.trim()}
+            </p>
+          ) : (
+            <AiResult key={index} part={part} />
+          ),
         )}
-      >
-        {text || WRITING}
-      </p>
+        {answering && !(current?.type === "text" && current.text.trim()) && (
+          <p className={bubble}>{source ? `Membaca ${source}...` : WRITING}</p>
+        )}
+      </div>
     </li>
   );
 }

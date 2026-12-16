@@ -31,7 +31,7 @@ Open source, bisa dijalankan sendiri, dan data sepenuhnya milik Anda.
 - **Proyek:** status, tanggal mulai dan selesai, penanda terlambat, dan tautan repositori GitHub. Halaman detailnya mengumpulkan transaksi dan meeting tiap proyek, lengkap dengan selisih pemasukan dan pengeluarannya.
 - **Catatan:** kumpulkan ide dalam kotak per topik. Isinya teks atau tautan, dengan tag, warna, sematan, arsip, dan pencarian dari semua kotak.
 - **Profil:** ganti nama dan password dari menu akun di kanan atas.
-- **AI:** tanya jawab lewat [9router](https://github.com/decolua/9router) atau API lain yang kompatibel dengan OpenAI. Alamat, kunci, dan modelnya diatur di halaman Pengaturan. AI belum bisa membaca data Anda, dan percakapan tidak disimpan.
+- **AI:** tanya jawab lewat [9router](https://github.com/decolua/9router) atau API lain yang kompatibel dengan OpenAI. Alamat, kunci, dan modelnya diatur di halaman Pengaturan. Untuk menjawab, AI bisa membaca keuangan, jadwal, proyek, dan catatan Anda, lalu menampilkannya sebagai kartu. Data yang dibaca dikirim ke server AI yang Anda atur. AI tidak bisa mengubah data, dan percakapan tidak disimpan.
 - **Nyaman dipakai:** mode terang dan gelap, serta tampilan yang menyesuaikan ponsel.
 - **Data terpisah per pengguna:** dijaga Row Level Security di database dan diuji otomatis.
 
@@ -47,6 +47,7 @@ Semua angka dan nama di gambar adalah data contoh.
 | --- | --- |
 | Aplikasi | [Next.js 16](https://nextjs.org) (App Router), React 19, TypeScript |
 | Tampilan | [Tailwind CSS 4](https://tailwindcss.com), [shadcn/ui](https://ui.shadcn.com), [Recharts](https://recharts.org) |
+| AI | [AI SDK](https://ai-sdk.dev) |
 | Database dan login | [Supabase](https://supabase.com) (Postgres, Auth, Row Level Security) |
 
 ## Memulai

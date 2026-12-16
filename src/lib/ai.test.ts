@@ -1,13 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import {
-  errorMessage,
-  parseBaseUrl,
-  parseChat,
-  readReply,
-  readText,
-} from "./ai.ts";
+import { errorMessage, guardReply, parseBaseUrl, parseChat } from "./ai.ts";
 
 test("cleans up the API address and adds the missing /v1", () => {
   for (const value of [
@@ -79,43 +73,6 @@ test("accepts only a chat that ends with a question from the user", () => {
     assert.equal(parseChat(body), null);
 });
 
-/** Sends the bytes in pieces of the given size, as a slow network would. */
-const stream = (text: string, size: number) => {
-  const bytes = new TextEncoder().encode(text);
-  return new ReadableStream<Uint8Array>({
-    start(controller) {
-      for (let i = 0; i < bytes.length; i += size)
-        controller.enqueue(bytes.slice(i, i + size));
-      controller.close();
-    },
-  });
-};
-const replyOf = (text: string, size: number) =>
-  Array.fromAsync(readReply(stream(text, size)));
-
-test("reads the answer, however the bytes are split", async () => {
-  const text = [
-    ": ping",
-    'data: {"choices":[{"delta":{"role":"assistant"}}]}',
-    'data: {"choices":[{"delta":{"reasoning_content":"hmm"}}]}',
-    'data: {"choices":[{"delta":{"content":"Halo "}}]}\r',
-    'data:{"choices":[{"delta":{"content":"café ☕"}}]}',
-    'data: {"choices":[],"usage":{"total_tokens":3}}',
-    "data: [DONE]",
-  ].join("\n\n");
-  for (const size of [1, 7, 4096])
-    assert.equal((await replyOf(text, size)).join(""), "Halo café ☕");
-});
-
-test("keeps an unfinished last line and reports an error midway", async () => {
-  const last = 'data: {"choices":[{"delta":{"content":"ok"}}]}';
-  assert.deepEqual(await replyOf(last, 5), ["ok"]);
-  await assert.rejects(
-    replyOf(`${last}\n\ndata: {"error":{"message":"Kuota habis"}}\n\n`, 9),
-    { message: "9router: Kuota habis" },
-  );
-});
-
 /** A server that never closes the connection, and repeats its last part forever. */
 const endless = (...parts: string[]) => {
   let sent = 0;
@@ -128,28 +85,36 @@ const endless = (...parts: string[]) => {
     },
     cancel: () => void (closed = true),
   });
-  return { body, isClosed: () => closed };
+  return {
+    text: new Response(body.pipeThrough(guardReply(1_000_000))).text(),
+    async isClosed() {
+      // The end of the text arrives just before the connection closes.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return closed;
+    },
+  };
 };
 
-test("stops at [DONE], even when the connection stays open", async () => {
-  const { body, isClosed } = endless(
-    'data: {"choices":[{"delta":{"content":"ok"}}]}\n\n',
-    "data: [DONE]\n\n",
-    ": ping\n\n",
-  );
-  assert.deepEqual(await Array.fromAsync(readReply(body)), ["ok"]);
-  assert.equal(isClosed(), true);
+test("closes the connection at [DONE], however the bytes are split", async () => {
+  for (const done of [
+    ["data: [DONE]\n\n"],
+    ["da", "ta:", " [DO", "NE]"],
+    ["data:[DONE]"],
+  ]) {
+    const reply = endless('data: {"a":"☕"}\r\n\r\n', ...done, ": ping\n\n");
+    assert.match(await reply.text, /^data: \{"a":"☕"\}\s+data: ?\[DONE\]\s*$/);
+    assert.equal(await reply.isClosed(), true);
+  }
 });
 
-test("does not collect an endless line or body", async () => {
-  const line = endless("x".repeat(300_000));
-  await assert.rejects(Array.fromAsync(readReply(line.body)), {
-    message: "Jawaban AI tidak bisa dibaca.",
-  });
-  assert.equal(line.isClosed(), true);
+test("does not mistake the answer's own text for the end", async () => {
+  const text = `data: {"content":"${"x".repeat(50)}data: [DONE]"}\n\nlagi`;
+  const body = new Response(text).body!.pipeThrough(guardReply(1_000_000));
+  assert.equal(await new Response(body).text(), text);
+});
 
-  const page = endless("x".repeat(300_000));
-  assert.equal((await readText(page.body)).length, 1_000_000);
-  assert.equal(page.isClosed(), true);
-  assert.equal(await readText(null), "");
+test("does not collect an endless reply", async () => {
+  const reply = endless("x".repeat(300_000));
+  await assert.rejects(reply.text, { message: "Jawaban AI terlalu panjang." });
+  assert.equal(await reply.isClosed(), true);
 });

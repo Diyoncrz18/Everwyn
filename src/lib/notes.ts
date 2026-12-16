@@ -65,5 +65,7 @@ export const parseTags = (value: string) => [
 ];
 
 /** Whether the title, text or a tag contains the lowercase search text. */
-export const matches = ({ title, content, tags }: Note, search: string) =>
-  [title, content, ...tags].join("\n").toLowerCase().includes(search);
+export const matches = (
+  { title, content, tags }: Pick<Note, "title" | "content" | "tags">,
+  search: string,
+) => [title, content, ...tags].join("\n").toLowerCase().includes(search);

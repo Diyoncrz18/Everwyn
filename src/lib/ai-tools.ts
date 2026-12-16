@@ -1,0 +1,161 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { tool } from "ai";
+import { z } from "zod";
+
+import { parseDate } from "./calendar.ts";
+import type { Database } from "./database.types.ts";
+import { addDays } from "./dates.ts";
+import { midnight, toDateString, toLocal } from "./format.ts";
+import { matches } from "./notes.ts";
+import { isLate } from "./project-status.ts";
+
+const day = z
+  .string()
+  .refine((value) => value && parseDate(value, "") === value, {
+    message: "Pakai tanggal yang ada, dengan bentuk YYYY-MM-DD.",
+    abort: true,
+  })
+  .describe("Tanggal, YYYY-MM-DD");
+
+export const period = z
+  .object({ from: day, to: day })
+  .refine(({ from, to }) => from <= to && to <= addDays(from, 366), {
+    message: "from tidak boleh setelah to, dan paling lama satu tahun.",
+  });
+
+/**
+ * What the AI can look up by itself. Only reads, and the database shows it
+ * nothing but the rows of the signed-in user.
+ */
+export const createTools = (supabase: SupabaseClient<Database>) => ({
+  readFinance: tool({
+    description:
+      "Membaca keuangan pengguna dalam rentang tanggal: total pemasukan dan pengeluaran, pengeluaran per kategori, dan paling banyak 100 transaksi terbaru. Nilainya rupiah.",
+    inputSchema: period,
+    async execute({ from, to }) {
+      const [days, categories, transactions] = await Promise.all([
+        supabase
+          .from("daily_cashflow")
+          .select("income, expense, transaction_count")
+          .gte("occurred_on", from)
+          .lte("occurred_on", to),
+        supabase.rpc("expense_by_category", { from_date: from, to_date: to }),
+        supabase
+          .from("transactions")
+          .select("occurred_on, type, amount, category, note")
+          .gte("occurred_on", from)
+          .lte("occurred_on", to)
+          .order("occurred_on", { ascending: false })
+          .order("created_at", { ascending: false })
+          .limit(100),
+      ]);
+      const error = days.error ?? categories.error ?? transactions.error;
+      if (error) throw new Error(error.message);
+
+      const sum = (key: "income" | "expense" | "transaction_count") =>
+        (days.data ?? []).reduce((total, row) => total + (row[key] ?? 0), 0);
+      return {
+        from,
+        to,
+        income: sum("income"),
+        expense: sum("expense"),
+        transactionCount: sum("transaction_count"),
+        categories: categories.data ?? [],
+        transactions: transactions.data ?? [],
+      };
+    },
+  }),
+
+  readMeetings: tool({
+    description:
+      "Membaca jadwal meeting pengguna dalam rentang tanggal, paling banyak 100, urut dari yang paling awal.",
+    inputSchema: period,
+    async execute({ from, to }) {
+      const { data, error } = await supabase
+        .from("meetings")
+        .select("id, title, location, notes, starts_at, ends_at")
+        .gte("starts_at", midnight(from))
+        .lt("starts_at", midnight(addDays(to, 1)))
+        .order("starts_at")
+        .limit(100);
+      if (error) throw new Error(error.message);
+
+      return {
+        from,
+        to,
+        meetings: data.map(({ starts_at, ends_at, ...meeting }) => {
+          const { date, time } = toLocal(starts_at);
+          return { ...meeting, date, start: time, end: toLocal(ends_at).time };
+        }),
+      };
+    },
+  }),
+
+  readProjects: tool({
+    description:
+      "Membaca semua proyek pengguna: status, tenggat, apakah terlambat, serta pemasukan dan pengeluarannya dalam rupiah.",
+    inputSchema: z.object({}),
+    async execute() {
+      const [projects, totals] = await Promise.all([
+        supabase
+          .from("projects")
+          .select("id, name, status, start_date, due_date")
+          .order("due_date", { nullsFirst: false }),
+        supabase.from("project_totals").select("project_id, income, expense"),
+      ]);
+      const error = projects.error ?? totals.error;
+      if (error) throw new Error(error.message);
+
+      const today = toDateString(new Date());
+      const ofStatus = (done: boolean) =>
+        (projects.data ?? []).filter(
+          ({ status }) => (status === "done") === done,
+        );
+      return {
+        // The card only shows the first few, so finished projects go last.
+        projects: [...ofStatus(false), ...ofStatus(true)].map((project) => {
+          const total = totals.data?.find(
+            (row) => row.project_id === project.id,
+          );
+          return {
+            ...project,
+            late: isLate(project, today),
+            income: total?.income ?? 0,
+            expense: total?.expense ?? 0,
+          };
+        }),
+      };
+    },
+  }),
+
+  searchNotes: tool({
+    description:
+      "Mencari catatan pengguna yang memuat semua kata yang dicari di judul, isi, atau tag. Tanpa kata, hasilnya catatan yang terakhir diubah. Paling banyak 20 catatan, dan isi yang panjang dipotong.",
+    inputSchema: z.object({
+      query: z.string().describe("Kata yang dicari, boleh kosong"),
+    }),
+    async execute({ query }) {
+      // shortcut: searches the 1000 newest notes, use full-text search when people have more.
+      const { data, error } = await supabase
+        .from("notes")
+        .select("id, box_id, title, content, tags, updated_at")
+        .eq("archived", false)
+        .order("updated_at", { ascending: false })
+        .limit(1000);
+      if (error) throw new Error(error.message);
+
+      const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+      const found = data.filter((note) =>
+        words.every((word) => matches(note, word)),
+      );
+      return {
+        query,
+        found: found.length,
+        notes: found.slice(0, 20).map(({ content, ...note }) => ({
+          ...note,
+          content: content.slice(0, 1500),
+        })),
+      };
+    },
+  }),
+});

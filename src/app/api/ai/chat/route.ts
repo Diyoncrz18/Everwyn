@@ -1,10 +1,16 @@
-import { parseChat } from "@/lib/ai";
-import { askAi, explain, loadAi } from "@/lib/ai-server";
+import {
+  createUIMessageStream,
+  createUIMessageStreamResponse,
+  toUIMessageStream,
+} from "ai";
+
+import { AiError, parseChat } from "@/lib/ai";
+import { createAssistant, explain, loadAi } from "@/lib/ai-server";
 import { createClient } from "@/lib/supabase/server";
 
 export const maxDuration = 300;
 
-/** Answers { messages } with plain text while it is being written, or with { error }. */
+/** Answers { messages } with a stream of AI SDK message parts, or with the reason as plain text. */
 export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
@@ -17,38 +23,34 @@ export async function POST(request: Request) {
   const loaded = await loadAi();
   if ("problem" in loaded) return fail(409, loaded.problem);
 
-  try {
-    const reply = await askAi(loaded.ai, messages, request.signal);
-    return new Response(streamOf(reply), {
-      headers: {
-        "Content-Type": "text/plain; charset=utf-8",
-        "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff",
+  const { stream } = await createAssistant(loaded.ai, supabase).stream({
+    messages,
+    abortSignal: request.signal,
+  });
+  return createUIMessageStreamResponse({
+    stream: createUIMessageStream({
+      async execute({ writer }) {
+        let answered = false;
+        for await (const chunk of toUIMessageStream({
+          stream,
+          sendReasoning: false,
+          onError: explain,
+        })) {
+          // Text before a look-up is not the answer yet.
+          if (chunk.type === "start-step") answered = false;
+          if (chunk.type === "error" || chunk.type === "abort") answered = true;
+          if (chunk.type === "text-delta" && chunk.delta.trim())
+            answered = true;
+          writer.write(chunk);
+        }
+        if (!answered) throw new AiError("AI tidak memberi jawaban.");
       },
-    });
-  } catch (error) {
-    return fail(502, explain(error));
-  }
-}
-
-const fail = (status: number, error: string) =>
-  Response.json({ error }, { status });
-
-function streamOf(reply: AsyncGenerator<string>) {
-  const encoder = new TextEncoder();
-  return new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      try {
-        const { done, value } = await reply.next();
-        if (done) controller.close();
-        else controller.enqueue(encoder.encode(value));
-      } catch (error) {
-        // Breaks the connection, so the page can tell that the answer is not complete.
-        controller.error(error);
-      }
-    },
-    async cancel() {
-      await reply.return(undefined);
-    },
+      // Left alone, a broken connection would be logged with the user's data in it.
+      onError: explain,
+    }),
+    headers: { "Cache-Control": "no-store" },
   });
 }
+
+const fail = (status: number, message: string) =>
+  new Response(message, { status });

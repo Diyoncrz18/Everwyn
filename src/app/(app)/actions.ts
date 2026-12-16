@@ -2,10 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 
-import { parseBaseUrl } from "@/lib/ai";
+import { AiError, parseBaseUrl } from "@/lib/ai";
 import {
   allowHttp,
-  askAi,
+  createAssistant,
   EXAMPLE_URL,
   explain,
   HTTPS_ONLY,
@@ -279,16 +279,24 @@ export async function testAi(): Promise<{ ok: boolean; text: string }> {
   if ("problem" in loaded) return { ok: false, text: loaded.problem };
 
   try {
-    const reply = await askAi(
+    const stop = new AbortController();
+    const timeout = AbortSignal.timeout(30_000);
+    const { stream } = await createAssistant(
       loaded.ai,
-      [{ role: "user", content: "Balas hanya dengan kata: siap" }],
-      AbortSignal.timeout(30_000),
-    );
+      await createClient(),
+    ).stream({
+      prompt: "Balas hanya dengan kata: siap",
+      abortSignal: AbortSignal.any([timeout, stop.signal]),
+    });
     let answer = "";
-    for await (const part of reply) {
-      answer += part;
+    for await (const part of stream) {
+      if (part.type === "error") throw part.error;
+      if (part.type === "abort") throw timeout.reason;
+      if (part.type === "text-delta") answer += part.text;
       if (answer.length > 60) break;
     }
+    stop.abort();
+    if (!answer.trim()) throw new AiError("AI tidak memberi jawaban.");
     return {
       ok: true,
       text: `Terhubung. Jawaban: "${answer.trim().slice(0, 60)}"`,
