@@ -32,6 +32,7 @@ Open source, bisa dijalankan sendiri, dan data sepenuhnya milik Anda.
 - **Catatan:** kumpulkan ide dalam kotak per topik. Isinya teks atau tautan, dengan tag, warna, sematan, arsip, dan pencarian dari semua kotak.
 - **Login:** dengan email dan password, atau dengan Google kalau diaktifkan.
 - **Profil:** ganti nama dan password dari menu akun di kanan atas.
+- **Pengguna:** satu super admin bisa melihat semua akun, lalu memblokir, membuka blokir, atau menghapusnya. Isi akun orang lain tidak ditampilkan.
 - **AI:** tanya jawab lewat [9router](https://github.com/decolua/9router) atau API lain yang kompatibel dengan OpenAI. Alamat, kunci, dan modelnya diatur di halaman Pengaturan. Untuk menjawab, AI bisa membaca keuangan, jadwal, proyek, dan catatan Anda, lalu menampilkannya sebagai kartu. AI juga bisa menyiapkan pemasukan dan pengeluaran, misalnya dari "catat makan siang 50 ribu", dan transaksinya baru tersimpan setelah Anda menekan Simpan. Selain itu AI tidak bisa mengubah data. Data yang dibaca dan nama kategori keuangan Anda dikirim ke server AI yang Anda atur. Percakapan tidak disimpan.
 - **Nyaman dipakai:** mode terang dan gelap, serta tampilan yang menyesuaikan ponsel.
 - **Data terpisah per pengguna:** dijaga Row Level Security di database dan diuji otomatis.
@@ -99,6 +100,28 @@ npx supabase login
 npx supabase link
 npx supabase db push --remote
 ```
+
+</details>
+
+<details>
+<summary>Menunjuk super admin (opsional)</summary>
+
+Super admin mengelola akun lain di halaman **Pengguna**, yang muncul di menu akunnya. Hanya ada satu, dan hanya bisa ditunjuk lewat **SQL Editor** di dashboard Supabase. Daftarkan dulu akunnya di Everwyn, lalu jalankan:
+
+```sql
+insert into private.super_admin (user_id)
+select id from auth.users where email = 'email-anda@contoh.com'
+returning user_id;
+```
+
+Hasilnya harus satu baris. Kalau kosong, emailnya tidak cocok. Untuk menggantinya dengan akun lain:
+
+```sql
+update private.super_admin
+set user_id = (select id from auth.users where email = 'email-baru@contoh.com');
+```
+
+Di Supabase lokal, akun demo sudah menjadi super admin.
 
 </details>
 

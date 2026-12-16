@@ -12,7 +12,7 @@ const SECTIONS = [
   {
     title: "Data yang disimpan",
     items: [
-      "Akun: email, nama, dan waktu pendaftaran. Password disimpan dalam bentuk acak yang tidak bisa dibaca lagi.",
+      "Akun: email, nama, cara masuk, waktu pendaftaran, dan waktu terakhir masuk. Password disimpan dalam bentuk acak yang tidak bisa dibaca lagi.",
       "Isi yang Anda masukkan: transaksi, meeting, proyek, catatan, dan kategorinya.",
       "Pengaturan AI, kalau Anda mengisinya: alamat server, nama model, dan kunci API. Kunci API disimpan terenkripsi.",
     ],
@@ -30,7 +30,7 @@ const SECTIONS = [
     items: [
       "Supabase menyimpan database dan akun. Server tempat situs ini berjalan memproses data saat Anda memakainya.",
       "Kalau Anda memakai halaman AI, pertanyaan Anda dan data yang dibaca untuk menjawabnya dikirim ke server AI yang Anda atur sendiri di Pengaturan. Server itu punya kebijakan privasinya sendiri.",
-      "Data Anda tidak dijual dan tidak dipakai untuk iklan. Pengguna lain tidak bisa melihatnya, tetapi pengelola situs ini punya akses ke databasenya.",
+      "Data Anda tidak dijual dan tidak dipakai untuk iklan. Pengguna lain tidak bisa melihatnya. Pengelola situs ini bisa melihat daftar akun (nama, email, cara masuk, waktu mendaftar, dan waktu terakhir masuk), memblokir atau menghapus akun, dan punya akses ke databasenya.",
     ],
   },
   {
