@@ -7,6 +7,7 @@ import { NoteBoard } from "@/components/note-board";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toDateString } from "@/lib/format";
+import { withPreview } from "@/lib/link-preview-server";
 import { BOX_COLUMNS, NO_BOX, NOTE_COLUMNS, toNote } from "@/lib/notes";
 import { createClient } from "@/lib/supabase/server";
 
@@ -48,7 +49,7 @@ async function Board({ params }: Pick<PageProps<"/catatan/[id]">, "params">) {
     <NoteBoard
       box={box}
       boxes={boxes.data}
-      notes={notes.data.map((note) => toNote(note, today))}
+      notes={notes.data.map((note) => withPreview(toNote(note, today)))}
     />
   );
 }

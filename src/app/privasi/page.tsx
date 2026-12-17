@@ -30,6 +30,7 @@ const SECTIONS = [
     items: [
       "Supabase menyimpan database dan akun. Server tempat situs ini berjalan memproses data saat Anda memakainya.",
       "Kalau Anda memakai halaman AI, pertanyaan Anda dan data yang dibaca untuk menjawabnya dikirim ke server AI yang Anda atur sendiri di Pengaturan. Server itu punya kebijakan privasinya sendiri.",
+      "Untuk catatan yang berisi tautan, server Everwyn membuka alamat itu untuk mengambil judul, deskripsi, dan gambarnya. Gambar itu dimuat browser Anda langsung dari situs asalnya.",
       "Data Anda tidak dijual dan tidak dipakai untuk iklan. Pengguna lain tidak bisa melihatnya. Pengelola situs ini bisa melihat daftar akun (nama, email, cara masuk, waktu mendaftar, dan waktu terakhir masuk), memblokir atau menghapus akun, dan punya akses ke databasenya.",
     ],
   },

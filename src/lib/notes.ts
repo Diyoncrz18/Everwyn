@@ -1,5 +1,6 @@
 import type { Tables } from "./database.types.ts";
-import { formatDay, toDateString } from "./format.ts";
+import { toDateString } from "./format.ts";
+import type { LinkPreview } from "./link-preview.ts";
 
 export const NOTE_COLUMNS =
   "id, box_id, title, content, color, tags, pinned, archived, updated_at";
@@ -29,15 +30,32 @@ type NoteRow = Pick<
 export type Note = Omit<NoteRow, "updated_at"> & {
   /** The day it last changed, ready to show. */
   updated: string;
+  /** Only for a link, and only where the page fetched it. */
+  preview?: Promise<LinkPreview> | null;
 };
 
 export function toNote({ updated_at, ...note }: NoteRow, today: string): Note {
-  const day = toDateString(new Date(updated_at));
   return {
     ...note,
-    updated:
-      day === today ? "Hari ini" : formatDay(day, { dateStyle: "medium" }),
+    updated: formatAgo(toDateString(new Date(updated_at)), today),
   };
+}
+
+const ago = new Intl.RelativeTimeFormat("id-ID", { numeric: "auto" });
+
+/** "Kemarin", "2 minggu yang lalu", from two YYYY-MM-DD dates. */
+export function formatAgo(day: string, today: string) {
+  const days = Math.round((Date.parse(today) - Date.parse(day)) / 86_400_000);
+  const [count, unit] =
+    days < 7
+      ? [days, "day" as const]
+      : days < 30
+        ? [Math.floor(days / 7), "week" as const]
+        : days < 365
+          ? [Math.floor(days / 30), "month" as const]
+          : [Math.floor(days / 365), "year" as const];
+  const label = ago.format(-count, unit);
+  return label[0].toUpperCase() + label.slice(1);
 }
 
 /** The address of a note that is nothing but a web link. */

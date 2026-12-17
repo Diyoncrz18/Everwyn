@@ -12,7 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
-import { useState, useTransition, type ReactNode } from "react";
+import { Suspense, use, useState, useTransition, type ReactNode } from "react";
 
 import { markNote, type SaveResult } from "@/app/(app)/actions";
 import { CARD } from "@/components/dashboard-card";
@@ -20,12 +20,14 @@ import { COLORS, DeleteNote, EditNote } from "@/components/note-forms";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import type { LinkPreview } from "@/lib/link-preview";
 import { linkOf, type Note, type NoteBox } from "@/lib/notes";
 import { cn } from "@/lib/utils";
 
@@ -105,15 +107,12 @@ function NoteCard({
         </CardMenu>
       </div>
       {title && <h3 className="font-medium break-words">{title}</h3>}
-      {link ? (
-        <a
-          href={link.href}
-          target="_blank"
-          rel="noreferrer"
-          className="rounded-sm break-all underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          {title ? link.hostname : link.href}
-        </a>
+      {link && note.preview ? (
+        <Suspense fallback={<Skeleton className="h-56 rounded-lg" />}>
+          <LinkCard link={link} preview={note.preview} short={!!title} />
+        </Suspense>
+      ) : link ? (
+        <BareLink link={link} short={!!title} />
       ) : (
         content && <NoteText>{content}</NoteText>
       )}
@@ -156,6 +155,66 @@ function NoteCard({
     </Card>
   );
 }
+
+function LinkCard({
+  link,
+  preview,
+  short,
+}: {
+  link: URL;
+  preview: Promise<LinkPreview>;
+  short: boolean;
+}) {
+  const { title, description, image, site } = use(preview);
+  const [broken, setBroken] = useState(false);
+  if (!title && !image) return <BareLink link={link} short={short} />;
+
+  return (
+    <a
+      href={link.href}
+      target="_blank"
+      rel="noreferrer"
+      className="overflow-hidden rounded-lg border bg-background outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      {image && !broken && (
+        // eslint-disable-next-line @next/next/no-img-element -- pictures come from any site, which next/image would need listed one by one
+        <img
+          src={image}
+          alt=""
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setBroken(true)}
+          className="aspect-[1.91/1] w-full border-b object-cover"
+        />
+      )}
+      <span className="grid gap-1 p-3">
+        <span className="truncate text-xs text-muted-foreground">
+          {site ?? link.hostname.replace(/^www\./, "")}
+        </span>
+        {title && (
+          <span className="line-clamp-2 font-medium break-words">{title}</span>
+        )}
+        {description && (
+          <span className="line-clamp-3 text-sm break-words text-muted-foreground">
+            {description}
+          </span>
+        )}
+      </span>
+    </a>
+  );
+}
+
+/** Only the address, when the note has its own title or the page told nothing. */
+const BareLink = ({ link, short }: { link: URL; short: boolean }) => (
+  <a
+    href={link.href}
+    target="_blank"
+    rel="noreferrer"
+    className="rounded-sm break-all underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+  >
+    {short ? link.hostname : link.href}
+  </a>
+);
 
 const isLong = (text: string) =>
   text.length > 300 || text.split("\n").length > 8;

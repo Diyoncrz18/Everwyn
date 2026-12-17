@@ -1,3 +1,4 @@
+import { lookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
 
 const internal = new BlockList();
@@ -31,4 +32,12 @@ export function isPublicAddress(address: string) {
     default:
       return false;
   }
+}
+
+/** False when any address of the name is not public. */
+export async function isPublicHost(hostname: string) {
+  const addresses = await lookup(hostname.replace(/^\[|\]$/g, ""), {
+    all: true,
+  });
+  return addresses.every(({ address }) => isPublicAddress(address));
 }

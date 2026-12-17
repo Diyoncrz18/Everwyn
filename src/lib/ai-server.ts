@@ -1,7 +1,5 @@
 import "server-only";
 
-import { lookup } from "node:dns/promises";
-
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import {
   APICallError,
@@ -16,7 +14,7 @@ import {
 import { AiError, errorMessage, guardReply, parseBaseUrl } from "@/lib/ai";
 import { createTools } from "@/lib/ai-tools";
 import { TIME_ZONE } from "@/lib/format";
-import { isPublicAddress } from "@/lib/public-address";
+import { isPublicHost } from "@/lib/public-address";
 import { decrypt } from "@/lib/secret";
 import { createClient } from "@/lib/supabase/server";
 
@@ -169,10 +167,7 @@ const safeFetch: typeof fetch = async (input, init) => {
 // The name could change its address after this check, but the server it then
 // reaches would still need a valid certificate for that name.
 async function refuseInternal(hostname: string) {
-  const addresses = await lookup(hostname.replace(/^\[|\]$/g, ""), {
-    all: true,
-  });
-  if (!addresses.every(({ address }) => isPublicAddress(address)))
+  if (!(await isPublicHost(hostname)))
     throw new AiError(
       "Alamat ini mengarah ke jaringan internal server, jadi tidak bisa dipakai dari situs online.",
     );

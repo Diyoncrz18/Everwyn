@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { linkOf, parseTags } from "./notes.ts";
+import { formatAgo, linkOf, parseTags } from "./notes.ts";
 
 test("treats a note as a link only when it is nothing but a web address", () => {
   assert.equal(
@@ -28,4 +28,30 @@ test("splits tags and drops blanks, hashes and repeats", () => {
     "ide baru",
   ]);
   assert.deepEqual(parseTags(" , # ,"), []);
+});
+
+test("says how long ago a note changed", () => {
+  const today = "2026-12-18";
+  assert.deepEqual(
+    [
+      "2026-12-18",
+      "2026-12-17",
+      "2026-12-15",
+      "2026-12-04",
+      "2026-11-10",
+      "2026-07-01",
+      "2025-12-01",
+      "2023-01-01",
+    ].map((day) => formatAgo(day, today)),
+    [
+      "Hari ini",
+      "Kemarin",
+      "3 hari yang lalu",
+      "2 minggu yang lalu",
+      "Bulan lalu",
+      "5 bulan yang lalu",
+      "Tahun lalu",
+      "3 tahun yang lalu",
+    ],
+  );
 });
