@@ -10,12 +10,16 @@ import Link from "next/link";
 import { useRef, type ReactNode } from "react";
 
 import {
+  deleteMeeting,
+  deleteNote,
   deleteTransaction,
+  saveMeeting,
+  saveNote,
   saveTransaction,
   type SaveResult,
 } from "@/app/(app)/actions";
 import { Button } from "@/components/ui/button";
-import type { CardOutput, NewTransaction } from "@/lib/ai";
+import { nameCard, type CardOutput, type PreparedCard } from "@/lib/ai";
 import type { AiMessage } from "@/lib/ai-server";
 import { formatDay, formatRupiah, formatTimes } from "@/lib/format";
 import { NO_BOX } from "@/lib/notes";
@@ -24,30 +28,34 @@ import { cn } from "@/lib/utils";
 
 type Part = AiMessage["parts"][number];
 
-const SOURCES: Record<string, string> = {
-  "tool-readFinance": "keuangan",
-  "tool-readMeetings": "jadwal",
-  "tool-readProjects": "proyek",
-  "tool-searchNotes": "catatan",
+const TASKS: Record<string, string> = {
+  "tool-readFinance": "Membaca keuangan",
+  "tool-readMeetings": "Membaca jadwal",
+  "tool-readProjects": "Membaca proyek",
+  "tool-searchNotes": "Membaca catatan",
+  "tool-addTransaction": "Menyiapkan transaksi",
+  "tool-addMeeting": "Menyiapkan meeting",
+  "tool-addNote": "Menyiapkan catatan",
 };
 
-/** What the AI is looking up right now, if anything. */
-export const lookingUp = (part?: Part) =>
-  part && isToolUIPart(part) && part.state.startsWith("input")
-    ? SOURCES[part.type]
+/** What the AI is doing right now, besides writing. */
+export const currentTask = (part?: Part) =>
+  part && isToolUIPart(part) && part.state.startsWith("input") && !isCard(part)
+    ? TASKS[part.type]
     : undefined;
 
-/** A transaction the AI prepared. Its output is what the user did with it. */
+/** Something the AI prepared. Its output is what the user did with it. */
 export const isCard = (
   part: Part,
 ): part is Extract<
   Part,
   {
-    type: "tool-addTransaction";
+    type: PreparedCard["type"];
     state: "input-available" | "output-available";
   }
 > =>
-  part.type === "tool-addTransaction" &&
+  part.type.startsWith("tool-add") &&
+  "state" in part &&
   (part.state === "input-available" || part.state === "output-available");
 
 export const hasResult = (part: Part) =>
@@ -66,9 +74,8 @@ export function AiResult({
   if (!isToolUIPart(part)) return null;
   if (isCard(part))
     return (
-      <TransactionCard
-        transaction={part.input}
-        output={part.output}
+      <PreparedResult
+        card={part}
         disabled={disabled}
         onOutput={(output) => onOutput?.(part.input.id, output)}
       />
@@ -76,9 +83,7 @@ export function AiResult({
   if (part.state === "output-error")
     return (
       <p className="text-xs text-muted-foreground">
-        {part.type === "tool-addTransaction"
-          ? "Gagal menyiapkan transaksi."
-          : `Gagal membaca ${SOURCES[part.type] ?? "data"}.`}
+        Gagal {(TASKS[part.type] ?? "Membaca data").toLowerCase()}.
       </p>
     );
   if (part.state !== "output-available") return null;
@@ -180,35 +185,89 @@ export function AiResult({
   }
 }
 
-function TransactionCard({
-  transaction,
-  output,
+const formatDate = (date: string) =>
+  formatDay(date, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
+type CardRow = { label: string; value: string; wide?: boolean };
+
+/** How each kind of card looks, and the actions of its form. */
+function cardParts({ type, input }: PreparedCard) {
+  switch (type) {
+    case "tool-addTransaction":
+      return {
+        icon: Wallet,
+        title: input.type === "income" ? "Pemasukan baru" : "Pengeluaran baru",
+        rows: [
+          { label: "Jumlah", value: formatRupiah(input.amount) },
+          { label: "Kategori", value: input.category || "Tanpa kategori" },
+          { label: "Tanggal", value: formatDate(input.occurred_on) },
+          { label: "Catatan", value: input.note },
+        ],
+        save: saveTransaction,
+        remove: deleteTransaction,
+        page: "Keuangan",
+        href: `/keuangan?bulan=${input.occurred_on.slice(0, 7)}`,
+      };
+    case "tool-addMeeting":
+      return {
+        icon: CalendarDays,
+        title: "Meeting baru",
+        rows: [
+          { label: "Judul", value: input.title, wide: true },
+          { label: "Tanggal", value: formatDate(input.date) },
+          { label: "Jam", value: formatTimes(input.start, input.end) },
+          { label: "Lokasi", value: input.location },
+          { label: "Catatan", value: input.notes, wide: true },
+        ],
+        save: saveMeeting,
+        remove: deleteMeeting,
+        page: "Jadwal",
+        href: `/jadwal?tanggal=${input.date}`,
+      };
+    case "tool-addNote":
+      return {
+        icon: NotebookPen,
+        title: "Catatan baru",
+        rows: [
+          { label: "Judul", value: input.title, wide: true },
+          { label: "Isi", value: input.content, wide: true },
+          { label: "Kotak", value: input.box || "Tanpa kotak" },
+          { label: "Tag", value: input.tags },
+        ],
+        save: saveNote,
+        remove: deleteNote,
+        page: "Catatan",
+        href: `/catatan/${input.box_id || NO_BOX}`,
+      };
+  }
+}
+
+function PreparedResult({
+  card,
   disabled,
   onOutput,
 }: {
-  transaction: NewTransaction;
-  output?: CardOutput;
+  card: PreparedCard;
   disabled: boolean;
   onOutput: (output: CardOutput) => void;
 }) {
-  const { id, type, amount, category, note, occurredOn } = transaction;
-  const { status, error } = output ?? {};
+  const { icon, title, rows, save, remove, page, href } = cardParts(card);
+  const { status, error } = card.output ?? {};
   const busy = status === "busy";
   const statusLine = useRef<HTMLParagraphElement>(null);
-  const kind = type === "income" ? "Pemasukan" : "Pengeluaran";
-  const what = `${kind.toLowerCase()} ${formatRupiah(amount)}`;
 
   async function run(
     action: (form: FormData) => Promise<SaveResult>,
     done: "saved" | "cancelled",
   ) {
     const form = new FormData();
-    form.set("id", id);
-    form.set("type", type);
-    form.set("amount", String(amount));
-    form.set("category", category);
-    form.set("note", note);
-    form.set("occurred_on", occurredOn);
+    for (const [name, value] of Object.entries(card.input))
+      form.set(name, String(value));
     // The buttons go away, and keyboard users would lose their place with them.
     statusLine.current?.focus();
     onOutput({ status: "busy" });
@@ -220,27 +279,19 @@ function TransactionCard({
   }
 
   return (
-    <Result icon={Wallet} title={`${kind} baru`}>
+    <Result icon={icon} title={title}>
       <dl className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3">
-        {[
-          { label: "Jumlah", value: formatRupiah(amount) },
-          { label: "Kategori", value: category || "Tanpa kategori" },
-          {
-            label: "Tanggal",
-            value: formatDay(occurredOn, {
-              weekday: "short",
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            }),
-          },
-          { label: "Catatan", value: note },
-        ].map(
-          ({ label, value }) =>
+        {rows.map(
+          ({ label, value, wide }: CardRow) =>
             value && (
-              <div key={label} className="min-w-0">
+              <div
+                key={label}
+                className={cn("min-w-0", wide && "col-span-full")}
+              >
                 <dt className="text-xs text-muted-foreground">{label}</dt>
-                <dd className="font-medium break-words">{value}</dd>
+                <dd className="font-medium break-words whitespace-pre-wrap">
+                  {value}
+                </dd>
               </div>
             ),
         )}
@@ -259,10 +310,10 @@ function TransactionCard({
             <>
               Tersimpan.{" "}
               <Link
-                href={`/keuangan?bulan=${occurredOn.slice(0, 7)}`}
+                href={href}
                 className="text-foreground underline underline-offset-4"
               >
-                Lihat di Keuangan
+                Lihat di {page}
               </Link>
             </>
           ) : status === "cancelled" ? (
@@ -277,11 +328,11 @@ function TransactionCard({
           <div className="ml-auto flex gap-2">
             <Button
               variant="outline"
-              aria-label={`Batal, ${what}`}
+              aria-label={`Batal, ${nameCard(card)}`}
               disabled={disabled || busy}
               onClick={() => {
                 // A failed try may still have reached the database.
-                if (output) return run(deleteTransaction, "cancelled");
+                if (card.output) return run(remove, "cancelled");
                 statusLine.current?.focus();
                 onOutput({ status: "cancelled" });
               }}
@@ -289,9 +340,9 @@ function TransactionCard({
               Batal
             </Button>
             <Button
-              aria-label={`Simpan ${what}`}
+              aria-label={`Simpan ${nameCard(card)}`}
               disabled={disabled || busy}
-              onClick={() => run(saveTransaction, "saved")}
+              onClick={() => run(save, "saved")}
             >
               Simpan
             </Button>

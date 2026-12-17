@@ -1,7 +1,6 @@
-import type { InferToolOutput } from "ai";
-import type { z } from "zod";
+import type { InferToolInput, InferToolOutput } from "ai";
 
-import type { createTools, newTransaction } from "./ai-tools.ts";
+import type { createTools } from "./ai-tools.ts";
 import { formatRupiah } from "./format.ts";
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
@@ -39,29 +38,77 @@ export function errorMessage(status: number, body: string) {
     : `9router menjawab galat ${status}.`;
 }
 
-export type NewTransaction = z.output<typeof newTransaction>;
-export type CardOutput = InferToolOutput<
-  ReturnType<typeof createTools>["addTransaction"]
->;
+type Tools = ReturnType<typeof createTools>;
+export type CardOutput = InferToolOutput<Tools["addTransaction"]>;
+/** Something new that the AI prepared, and that only the user can save. */
+export type PreparedCard = {
+  [Name in Extract<keyof Tools, `add${string}`>]: {
+    type: `tool-${Name}`;
+    input: InferToolInput<Tools[Name]>;
+    output?: CardOutput;
+  };
+}[Extract<keyof Tools, `add${string}`>];
 
-/** A transaction card in words, because the AI only gets the text of a chat. */
-export function describeTransaction(
-  { type, amount, category, note, occurredOn }: Omit<NewTransaction, "id">,
-  status?: CardOutput["status"],
-) {
-  const state =
-    status === "saved"
-      ? "sudah disimpan"
-      : status === "cancelled"
-        ? "dibatalkan"
-        : "belum disimpan";
-  const details = [
-    `${type === "income" ? "pemasukan" : "pengeluaran"} ${formatRupiah(amount)}`,
-    category && `kategori "${category}"`,
-    note && `catatan "${note}"`,
-    `tanggal ${occurredOn}`,
-  ];
-  return `[Kartu transaksi, ${state}: ${details.filter(Boolean).join(", ")}]`;
+const stateOf = ({ output }: PreparedCard) =>
+  output?.status === "saved"
+    ? "Sudah disimpan"
+    : output?.status === "cancelled"
+      ? "Dibatalkan"
+      : "Belum disimpan";
+
+/** What a card is about, in a few words. */
+export function nameCard({ type, input }: PreparedCard) {
+  switch (type) {
+    case "tool-addTransaction":
+      return `${input.type === "income" ? "pemasukan" : "pengeluaran"} ${formatRupiah(input.amount)}`;
+    case "tool-addMeeting":
+      return `meeting "${input.title}"`;
+    case "tool-addNote":
+      return `catatan "${input.title || input.content.split("\n")[0].slice(0, 60)}"`;
+  }
+}
+
+/** A card in the chat history, for the user. */
+export const previewCard = (card: PreparedCard) =>
+  `${stateOf(card)}: ${nameCard(card)}`;
+
+/** A card in words for the AI, which only gets the text of a chat. */
+export function describeCard(card: PreparedCard) {
+  const [kind, details] = detailsOf(card);
+  return `[Kartu ${kind}, ${stateOf(card).toLowerCase()}: ${[nameCard(card), ...details].filter(Boolean).join(", ")}]`;
+}
+
+function detailsOf({ type, input }: PreparedCard) {
+  switch (type) {
+    case "tool-addTransaction":
+      return [
+        "transaksi",
+        [
+          input.category && `kategori "${input.category}"`,
+          input.note && `catatan "${input.note}"`,
+          `tanggal ${input.occurred_on}`,
+        ],
+      ] as const;
+    case "tool-addMeeting":
+      return [
+        "meeting",
+        [
+          `tanggal ${input.date}`,
+          `jam ${input.start} sampai ${input.end}`,
+          input.location && `lokasi "${input.location}"`,
+          input.notes && `catatan "${input.notes}"`,
+        ],
+      ] as const;
+    case "tool-addNote":
+      return [
+        "catatan",
+        [
+          `isi "${input.content}"`,
+          input.tags && `tag "${input.tags}"`,
+          input.box && `kotak "${input.box}"`,
+        ],
+      ] as const;
+  }
 }
 
 const MAX_LENGTH = { user: 4_000, assistant: 50_000 };

@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { asSchema } from "ai";
 
-import { newTransaction, period } from "./ai-tools.ts";
+import { createTools, newMeeting, newTransaction, period } from "./ai-tools.ts";
 import { addDays } from "./dates.ts";
 import { toDateString } from "./format.ts";
 
@@ -35,13 +35,13 @@ const lunch = {
   amount: 50_000,
   category: "Makan",
   note: "makan siang",
-  occurredOn: today,
+  occurred_on: today,
 };
 
 test("prepares only transactions that the form would also accept", () => {
   for (const right of [
     {},
-    { type: "income", amount: 5_000_000, occurredOn: addDays(today, -1) },
+    { type: "income", amount: 5_000_000, occurred_on: addDays(today, -1) },
     { category: "", note: "" },
     { amount: 999_999_999_999 },
   ])
@@ -59,8 +59,8 @@ test("prepares only transactions that the form would also accept", () => {
     { amount: undefined },
     { category: "x".repeat(61) },
     { note: "x".repeat(201) },
-    { occurredOn: "kemarin" },
-    { occurredOn: addDays(today, 1) },
+    { occurred_on: "kemarin" },
+    { occurred_on: addDays(today, 1) },
   ])
     assert.equal(
       newTransaction.safeParse({ ...lunch, ...wrong }).success,
@@ -69,22 +69,149 @@ test("prepares only transactions that the form would also accept", () => {
     );
 });
 
-test("gives every transaction its own row id, and never one from the AI", () => {
-  const ids = [lunch, lunch, { ...lunch, id: "milik-ai" }].map(
-    (input) => newTransaction.parse(input).id,
-  );
-  assert.equal(new Set(ids).size, 3);
-  for (const id of ids) assert.match(id, /^[0-9a-f-]{36}$/);
+const rapat = {
+  title: "Rapat tim",
+  date: today,
+  start: "14:00",
+  end: "15:30",
+  location: "",
+  notes: "",
+};
+
+test("prepares only meetings that the form would also accept", () => {
+  for (const right of [
+    {},
+    { date: addDays(today, 30), location: "https://meet.contoh.com/a" },
+    { start: "00:00", end: "23:59" },
+  ])
+    assert.equal(
+      newMeeting.safeParse({ ...rapat, ...right }).success,
+      true,
+      JSON.stringify(right),
+    );
+  for (const wrong of [
+    { title: " " },
+    { title: "x".repeat(121) },
+    { date: addDays(today, -1) },
+    { start: "" },
+    { start: undefined },
+    { start: "jam 2" },
+    { start: "24:00" },
+    { end: "14:00" },
+    { end: "13:00" },
+    { end: "24:30" },
+    { location: "x".repeat(201) },
+    { notes: "x".repeat(501) },
+  ])
+    assert.equal(
+      newMeeting.safeParse({ ...rapat, ...wrong }).success,
+      false,
+      JSON.stringify(wrong),
+    );
 });
 
-test("tells the AI what a transaction needs", async () => {
-  const schema = await asSchema(newTransaction).jsonSchema;
-  assert.deepEqual(schema.required, [
-    "type",
-    "amount",
-    "category",
-    "note",
-    "occurredOn",
-  ]);
-  assert.doesNotMatch(JSON.stringify(schema), /"(pattern|format|id)"/);
+test("lets a meeting last one hour when nobody said when it ends", () => {
+  const endOf = (start: string) =>
+    newMeeting.safeParse({ ...rapat, start, end: "" }).data?.end;
+  assert.equal(endOf("14:30"), "15:30");
+  assert.equal(endOf("09:00"), "10:00");
+  // One hour later is the next day, which the form cannot save.
+  assert.equal(endOf("23:30"), undefined);
+});
+
+const tools = (boxes: { id: string; name: string }[] | null) =>
+  createTools({
+    from: () => ({
+      select: async () => ({ data: boxes, error: boxes ? null : {} }),
+    }),
+  } as never);
+const boxes = [
+  { id: "id-ide", name: "Ide" },
+  { id: "id-kerja", name: "Kerja" },
+  { id: "id-sama-1", name: "Sama" },
+  { id: "id-sama-2", name: "sama" },
+];
+const note = { content: "Beli kopi\nDan gula", title: "", tags: "", box: "" };
+
+/** The card without its random id, or the reason there is none. */
+async function prepareNote(input: object, from: typeof boxes | null = boxes) {
+  const result = await asSchema(tools(from).addNote.inputSchema).validate!({
+    ...note,
+    ...input,
+  });
+  return result.success ? { ...result.value, id: "" } : result.error.message;
+}
+const noteCard = { ...note, box_id: "", color: "gray", id: "" };
+
+test("puts a note only in a box that exists", async () => {
+  assert.deepEqual(await prepareNote({}), noteCard);
+  assert.deepEqual(await prepareNote({ box: " ide " }), {
+    ...noteCard,
+    box: "Ide",
+    box_id: "id-ide",
+  });
+  for (const [box, from] of [
+    ["Rahasia", boxes],
+    ["Sama", boxes],
+    ["Ide", []],
+    ["Ide", null],
+  ] as const)
+    assert.equal(
+      typeof (await prepareNote({ box }, from && [...from])),
+      "string",
+      box,
+    );
+  // The AI needs the names to tell the user what there is.
+  assert.match(String(await prepareNote({ box: "Rahasia" })), /Ide.*Kerja/);
+});
+
+test("checks the other parts of a note like the form", async () => {
+  assert.deepEqual(await prepareNote({ tags: "#Kopi, belanja,kopi" }), {
+    ...noteCard,
+    tags: "kopi, belanja",
+  });
+  for (const wrong of [
+    { content: " " },
+    { title: "x".repeat(121) },
+    { tags: "x".repeat(201) },
+  ])
+    assert.equal(
+      typeof (await prepareNote(wrong)),
+      "string",
+      JSON.stringify(wrong),
+    );
+});
+
+test("gives every card its own row id, and never one from the AI", async () => {
+  const { addTransaction, addMeeting, addNote } = tools(boxes);
+  const ids = [];
+  for (const [{ inputSchema }, input] of [
+    [addTransaction, lunch],
+    [addMeeting, rapat],
+    [addNote, note],
+  ] as const)
+    for (const id of [undefined, "milik-ai"]) {
+      const result = await asSchema<{ id: string }>(inputSchema).validate!({
+        ...input,
+        id,
+      });
+      assert.ok(result.success);
+      assert.match(result.value.id, /^[0-9a-f-]{36}$/);
+      ids.push(result.value.id);
+    }
+  assert.equal(new Set(ids).size, 6);
+});
+
+test("tells the AI what every card needs", async () => {
+  const { addTransaction, addMeeting, addNote } = tools([]);
+  for (const [{ inputSchema }, required] of [
+    [addTransaction, "type amount category note occurred_on"],
+    [addMeeting, "title date start end location notes"],
+    [addNote, "content title tags box"],
+  ] as const) {
+    const schema = await asSchema<unknown>(inputSchema).jsonSchema;
+    assert.deepEqual(schema.required, required.split(" "));
+    // Some providers refuse a schema with patterns or formats.
+    assert.doesNotMatch(JSON.stringify(schema), /"(pattern|format|id)"/);
+  }
 });

@@ -44,7 +44,7 @@ export async function POST(request: Request) {
           // The card is the answer, the AI waits for the user after it.
           if (
             chunk.type === "tool-input-available" &&
-            chunk.toolName === "addTransaction"
+            chunk.toolName.startsWith("add")
           )
             answered = true;
           writer.write(chunk);

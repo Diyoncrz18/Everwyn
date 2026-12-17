@@ -20,7 +20,12 @@ import {
 import Link from "next/link";
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 
-import { AiResult, hasResult, isCard, lookingUp } from "@/components/ai-result";
+import {
+  AiResult,
+  currentTask,
+  hasResult,
+  isCard,
+} from "@/components/ai-result";
 import { CARD } from "@/components/dashboard-card";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -32,7 +37,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { describeTransaction, type CardOutput } from "@/lib/ai";
+import { describeCard, previewCard, type CardOutput } from "@/lib/ai";
 import type { AiMessage } from "@/lib/ai-server";
 import { cn } from "@/lib/utils";
 
@@ -75,15 +80,18 @@ const transport = new DefaultChatTransport<AiMessage>({
 
 const newChat = (): AiChat => new Chat({ transport });
 
+/** A message as the AI gets it. */
 const textOf = ({ parts }: AiMessage) =>
   parts
     .map((part) =>
-      isCard(part)
-        ? describeTransaction(part.input, part.output?.status)
-        : part.type === "text" && part.text,
+      isCard(part) ? describeCard(part) : part.type === "text" && part.text,
     )
     .filter(Boolean)
     .join("\n\n");
+
+/** A message in one line of the chat history. */
+const previewOf = (message: AiMessage) =>
+  message.parts.filter(isCard).map(previewCard).join(". ") || textOf(message);
 
 // Not addToolOutput: some models reuse their call ids, which would change an older card.
 function setCard(chat: AiChat, id: string, output: CardOutput) {
@@ -337,7 +345,7 @@ function HistoryItem({
         <span className="block truncate text-muted-foreground">
           {isAnswering({ status })
             ? WRITING
-            : textOf(messages[messages.length - 1]) || "Belum dijawab."}
+            : previewOf(messages[messages.length - 1]) || "Belum dijawab."}
         </span>
       </button>
       <Button
@@ -377,8 +385,8 @@ function Welcome({
           </p>
           <p className="mx-auto mt-2 max-w-prose text-muted-foreground">
             AI bisa membaca keuangan, jadwal, proyek, dan catatan Anda, serta
-            menyiapkan transaksi untuk Anda simpan. Data yang dibaca dikirim ke
-            server AI di Pengaturan.
+            menyiapkan transaksi, meeting, dan catatan baru untuk Anda simpan.
+            Data yang dibaca dikirim ke server AI di Pengaturan.
           </p>
         </div>
         <ul className="grid w-full gap-4 @xl:grid-cols-3">
@@ -416,7 +424,7 @@ function Message({
   const mine = message?.role === "user";
   const Icon = mine ? User : Sparkles;
   const current = message?.parts.at(-1);
-  const source = lookingUp(current);
+  const task = currentTask(current);
   const bubble = cn(
     "w-fit max-w-full rounded-md p-3 break-words whitespace-pre-wrap",
     mine ? "justify-self-end bg-primary/5" : "bg-muted",
@@ -450,7 +458,7 @@ function Message({
           ),
         )}
         {answering && !(current?.type === "text" && current.text.trim()) && (
-          <p className={bubble}>{source ? `Membaca ${source}...` : WRITING}</p>
+          <p className={bubble}>{task ? `${task}...` : WRITING}</p>
         )}
       </div>
     </li>

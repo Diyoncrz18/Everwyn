@@ -6,7 +6,7 @@ import { parseDate } from "./calendar.ts";
 import type { Database } from "./database.types.ts";
 import { addDays } from "./dates.ts";
 import { midnight, toDateString, toLocal } from "./format.ts";
-import { matches } from "./notes.ts";
+import { matches, parseTags } from "./notes.ts";
 import { isLate } from "./project-status.ts";
 
 const day = z
@@ -23,7 +23,14 @@ export const period = z
     message: "from tidak boleh setelah to, dan paling lama satu tahun.",
   });
 
-/** The same limits as the form on the finance page. */
+// One row id for every card, so saving it twice cannot add a second row.
+const withId = <T extends object>(input: T) => ({
+  ...input,
+  id: crypto.randomUUID(),
+});
+
+// What the AI fills in for a card has the names and limits of the form that
+// adds the same thing by hand, because it is saved by the same action.
 export const newTransaction = z
   .object({
     type: z.enum(["income", "expense"]),
@@ -39,28 +46,117 @@ export const newTransaction = z
       .max(60)
       .describe("Satu atau dua kata, boleh kosong kalau tidak jelas"),
     note: z.string().max(200).describe("Keterangan singkat, boleh kosong"),
-    occurredOn: day.refine((value) => value <= toDateString(new Date()), {
+    occurred_on: day.refine((value) => value <= toDateString(new Date()), {
       message: "Transaksi tidak bisa dicatat untuk tanggal setelah hari ini.",
     }),
   })
-  // One row id for every card, so saving it twice cannot add a second row.
-  .transform((input) => ({ ...input, id: crypto.randomUUID() }));
+  .transform(withId);
+
+const isTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+
+/** HH:MM, or a time that does not exist when that is the next day. */
+const hourAfter = (time: string) =>
+  `${String(Number(time.slice(0, 2)) + 1).padStart(2, "0")}${time.slice(2)}`;
+
+export const newMeeting = z
+  .object({
+    title: z.string().trim().min(1).max(120),
+    date: day.refine((value) => value >= toDateString(new Date()), {
+      message: "Meeting baru tidak bisa dibuat untuk tanggal yang sudah lewat.",
+    }),
+    start: z
+      .string()
+      .refine(isTime, { message: "Pakai jam 24 jam dengan bentuk HH:MM." })
+      .describe("Jam mulai, HH:MM"),
+    end: z
+      .string()
+      .describe("Jam selesai, HH:MM, kosong kalau tidak disebut pengguna"),
+    location: z.string().max(200).describe("Tempat atau tautan, boleh kosong"),
+    notes: z.string().max(500).describe("Keterangan, boleh kosong"),
+  })
+  .transform((input) => ({
+    ...input,
+    end: input.end || hourAfter(input.start),
+  }))
+  .refine(({ start, end }) => isTime(end) && end > start, {
+    message:
+      "Jam selesai harus setelah jam mulai di hari yang sama, dengan bentuk HH:MM.",
+  })
+  .transform(withId);
+
+const newNote = z.object({
+  content: z
+    .string()
+    .trim()
+    .min(1)
+    .describe("Isi catatan, sesuai kata pengguna tanpa tambahan"),
+  title: z.string().max(120).describe("Kosong kalau tidak disebut pengguna"),
+  tags: z
+    .string()
+    .max(200)
+    .transform((value) => parseTags(value).join(", "))
+    .describe("Dipisah koma, kosong kalau tidak disebut pengguna"),
+  box: z
+    .string()
+    .describe("Nama kotak yang disebut pengguna, kosong kalau tidak disebut"),
+});
+
+/** What the user did with a card. */
+const cardOutput = z.object({
+  status: z.enum(["busy", "failed", "saved", "cancelled"]),
+  error: z.string().optional(),
+});
 
 /**
- * What the AI can do by itself: look things up, and prepare a transaction that
+ * What the AI can do by itself: look things up, and prepare new things that
  * only the user can save. The database shows it nothing but the rows of the
  * signed-in user.
  */
 export const createTools = (supabase: SupabaseClient<Database>) => ({
-  // Without execute: the AI stops here and the card waits for the user.
+  // Every "add" tool is a card: without execute the AI stops and waits for the user.
   addTransaction: tool({
     description:
       "Menyiapkan satu pemasukan atau pengeluaran baru sebagai kartu. Baru tersimpan setelah pengguna menekan Simpan di kartu itu.",
     inputSchema: newTransaction,
-    outputSchema: z.object({
-      status: z.enum(["busy", "failed", "saved", "cancelled"]),
-      error: z.string().optional(),
+    outputSchema: cardOutput,
+  }),
+
+  addMeeting: tool({
+    description:
+      "Menyiapkan satu meeting baru sebagai kartu. Baru tersimpan setelah pengguna menekan Simpan di kartu itu.",
+    inputSchema: newMeeting,
+    outputSchema: cardOutput,
+  }),
+
+  addNote: tool({
+    description:
+      "Menyiapkan satu catatan baru sebagai kartu. Baru tersimpan setelah pengguna menekan Simpan di kartu itu.",
+    inputSchema: newNote.transform(async ({ box, ...note }, context) => {
+      const card = withId({ ...note, color: "gray", box: "", box_id: "" });
+      const wanted = box.trim().toLowerCase();
+      if (!wanted) return card;
+
+      const { data, error } = await supabase
+        .from("note_boxes")
+        .select("id, name");
+      const found = (data ?? []).filter(
+        ({ name }) => name.trim().toLowerCase() === wanted,
+      );
+      if (found.length === 1)
+        return { ...card, box: found[0].name, box_id: found[0].id };
+
+      // Never another place by itself: the AI has to ask the user.
+      context.addIssue({
+        code: "custom",
+        message: error
+          ? "Daftar kotak tidak bisa dibaca."
+          : found.length > 1
+            ? `Ada ${found.length} kotak bernama "${box}", jadi pengguna perlu menyimpannya sendiri di halaman Catatan.`
+            : `Tidak ada kotak bernama "${box}". Kotak yang ada: ${JSON.stringify(data.map(({ name }) => name))}.`,
+      });
+      return z.NEVER;
     }),
+    outputSchema: cardOutput,
   }),
 
   readFinance: tool({

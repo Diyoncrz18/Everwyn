@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  describeTransaction,
+  describeCard,
   errorMessage,
   guardReply,
   parseBaseUrl,
   parseChat,
+  previewCard,
 } from "./ai.ts";
 
 test("cleans up the API address and adds the missing /v1", () => {
@@ -79,30 +80,91 @@ test("accepts only a chat that ends with a question from the user", () => {
     assert.equal(parseChat(body), null);
 });
 
-test("tells the AI what happened to a transaction it prepared", () => {
-  const lunch = {
+const lunch = {
+  type: "tool-addTransaction" as const,
+  input: {
+    id: "1",
     type: "expense" as const,
     amount: 50_000,
     category: "Makan",
     note: "makan siang",
-    occurredOn: "2026-12-16",
-  };
-  const describe = (...args: Parameters<typeof describeTransaction>) =>
-    describeTransaction(...args).replace(/\s/g, " ");
+    occurred_on: "2026-12-16",
+  },
+};
+const meeting = {
+  type: "tool-addMeeting" as const,
+  input: {
+    id: "2",
+    title: "Rapat tim",
+    date: "2026-12-18",
+    start: "14:00",
+    end: "15:00",
+    location: "Kantor",
+    notes: "",
+  },
+};
+const note = {
+  type: "tool-addNote" as const,
+  input: {
+    id: "3",
+    content: "Beli kopi\nDan gula",
+    title: "",
+    tags: "belanja, kopi",
+    box: "Ide",
+    box_id: "4",
+    color: "gray",
+  },
+};
+// Rupiah amounts contain a space that never breaks.
+const plain = (text: string) => text.replaceAll("\u00a0", " ");
+
+test("tells the AI what is on a card and what happened to it", () => {
+  const describe = (...args: Parameters<typeof describeCard>) =>
+    plain(describeCard(...args));
 
   assert.equal(
-    describe(lunch, "saved"),
+    describe({ ...lunch, output: { status: "saved" } }),
     '[Kartu transaksi, sudah disimpan: pengeluaran Rp 50.000, kategori "Makan", catatan "makan siang", tanggal 2026-12-16]',
   );
   assert.equal(
-    describe({ ...lunch, type: "income", category: "", note: "" }, "cancelled"),
+    describe({
+      ...lunch,
+      input: { ...lunch.input, type: "income", category: "", note: "" },
+      output: { status: "cancelled" },
+    }),
     "[Kartu transaksi, dibatalkan: pemasukan Rp 50.000, tanggal 2026-12-16]",
   );
-  for (const status of [undefined, "busy", "failed"] as const)
+  assert.equal(
+    describe(meeting),
+    '[Kartu meeting, belum disimpan: meeting "Rapat tim", tanggal 2026-12-18, jam 14:00 sampai 15:00, lokasi "Kantor"]',
+  );
+  assert.equal(
+    describe(note),
+    '[Kartu catatan, belum disimpan: catatan "Beli kopi", isi "Beli kopi\nDan gula", tag "belanja, kopi", kotak "Ide"]',
+  );
+  for (const status of ["busy", "failed"] as const)
     assert.match(
-      describe(lunch, status),
+      describe({ ...lunch, output: { status } }),
       /^\[Kartu transaksi, belum disimpan:/,
     );
+});
+
+test("shows a card in the chat history in plain words", () => {
+  const preview = (...args: Parameters<typeof previewCard>) =>
+    plain(previewCard(...args));
+  assert.equal(
+    preview({ ...lunch, output: { status: "saved" } }),
+    "Sudah disimpan: pengeluaran Rp 50.000",
+  );
+  assert.equal(preview(meeting), 'Belum disimpan: meeting "Rapat tim"');
+  assert.equal(
+    preview({ ...note, output: { status: "cancelled" } }),
+    'Dibatalkan: catatan "Beli kopi"',
+  );
+  assert.equal(
+    preview({ ...note, input: { ...note.input, title: "Belanja" } }),
+    'Belum disimpan: catatan "Belanja"',
+  );
 });
 
 /** A server that never closes the connection, and repeats its last part forever. */
