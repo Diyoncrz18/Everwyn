@@ -24,8 +24,14 @@ async function getPreview(address: string): Promise<LinkPreview> {
     const signal = AbortSignal.timeout(5000);
     let url = new URL(address);
     for (let hop = 0; hop < 4; hop++) {
-      // Only https: a name that later points inside would fail its certificate.
-      if (url.protocol !== "https:" || !(await isPublicHost(url.hostname)))
+      // The name is looked up again to connect, so it could point inside by
+      // then. Over https on port 443 that server would still need a valid
+      // certificate for the name, and only https servers get the handshake.
+      if (
+        url.protocol !== "https:" ||
+        url.port !== "" ||
+        !(await isPublicHost(url.hostname))
+      )
         return {};
       const response = await fetch(url, {
         // Each address a redirect leads to is checked again above.
