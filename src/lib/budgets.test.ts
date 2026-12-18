@@ -7,6 +7,7 @@ import {
   budgetUsage,
   categoryKey,
   perDayLeft,
+  percentUsed,
 } from "./budgets.ts";
 
 const budget = (category: string, amount: number, id = category): Budget => ({
@@ -123,4 +124,13 @@ test("money left per day counts today", () => {
   assert.equal(perDayLeft(300_000, "2026-11", "2026-12-18"), null);
   assert.equal(perDayLeft(0, "2026-12", "2026-12-18"), null);
   assert.equal(perDayLeft(-5, "2026-12", "2026-12-18"), null);
+});
+
+test("the percent used rounds down, so it never reads as the next status", () => {
+  assert.equal(percentUsed(0, 1000), "0%");
+  assert.equal(percentUsed(799, 1000), "79,9%");
+  assert.equal(percentUsed(290_000, 1_000_000), "29%");
+  assert.equal(percentUsed(1001, 1000), "100,1%");
+  assert.equal(percentUsed(25_000, 1000), "2.500%");
+  assert.equal(percentUsed(5, 0), "0%");
 });
