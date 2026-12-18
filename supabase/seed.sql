@@ -101,4 +101,18 @@ cross join (values
 ) as b (category, amount)
 where u.email = 'demo@everwyn.test';
 
+insert into public.bills (user_id, name, amount, category, repeat, due_day, next_due_on, active)
+select u.id, b.name, b.amount, b.category, b.repeat,
+  extract(day from current_date + b.due_in), current_date + b.due_in, b.active
+from auth.users u
+cross join (values
+  ('Internet', 400000, 'Tagihan', 'monthly', -2, true),
+  ('Listrik', 350000, 'Tagihan', 'monthly', 3, true),
+  ('Sewa', 1800000, 'Tagihan', 'monthly', 12, true),
+  ('Langganan musik', 55000, 'Langganan', 'monthly', 20, true),
+  ('Domain', 200000, 'Langganan', 'yearly', 85, true),
+  ('Gym', 300000, 'Tagihan', 'monthly', 15, false)
+) as b (name, amount, category, repeat, due_in, active)
+where u.email = 'demo@everwyn.test';
+
 insert into private.super_admin (user_id) select id from auth.users where email = 'demo@everwyn.test';
