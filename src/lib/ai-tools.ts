@@ -3,9 +3,11 @@ import { tool } from "ai";
 import { z } from "zod";
 
 import { ASSET_STATUS, summarize } from "./assets.ts";
+import { budgetUsage } from "./budgets.ts";
 import { parseDate } from "./calendar.ts";
+import { parseMonth } from "./cashflow.ts";
 import type { Database } from "./database.types.ts";
-import { addDays } from "./dates.ts";
+import { addDays, daysIn } from "./dates.ts";
 import { midnight, toDateString, toLocal } from "./format.ts";
 import { matches, parseTags } from "./notes.ts";
 import { isLate } from "./project-status.ts";
@@ -279,6 +281,38 @@ export const createTools = (supabase: SupabaseClient<Database>) => ({
         assets: Object.keys(ASSET_STATUS).flatMap((status) =>
           data.filter((asset) => asset.status === status),
         ),
+      };
+    },
+  }),
+
+  readBudgets: tool({
+    description:
+      "Membaca anggaran belanja pengguna untuk satu bulan. Tiap anggaran adalah batas pengeluaran satu kategori yang sama setiap bulan. Hasilnya per kategori: amount (batas), spent (terpakai bulan itu), left (sisa, minus kalau lewat), share (1 berarti 100%), dan status (safe aman, warning hampir habis mulai 80%, over lewat). Kategori pengeluaran dicocokkan tanpa memedulikan huruf besar kecil. unbudgeted adalah pengeluaran bulan itu yang kategorinya belum punya anggaran. Nilainya rupiah.",
+    inputSchema: z.object({
+      month: z
+        .string()
+        .optional()
+        .describe("Bulan YYYY-MM, kosongkan untuk bulan ini"),
+    }),
+    async execute(input) {
+      // Months still to come show this month, like the Anggaran page.
+      const month = parseMonth(input.month, toDateString(new Date()));
+      const [budgets, spending] = await Promise.all([
+        supabase
+          .from("budgets")
+          .select("id, category, amount")
+          .order("category"),
+        supabase.rpc("expense_by_category", {
+          from_date: `${month}-01`,
+          to_date: `${month}-${daysIn(month)}`,
+        }),
+      ]);
+      const error = budgets.error ?? spending.error;
+      if (error) throw new Error(error.message);
+
+      return {
+        month,
+        ...budgetUsage(budgets.data ?? [], spending.data ?? []),
       };
     },
   }),
