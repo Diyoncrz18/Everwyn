@@ -84,6 +84,13 @@ export function budgetUsage(budgets: Budget[], spending: Spending[]) {
   };
 }
 
+/**
+ * Rupiah typed as a plain whole number like "2000000", else null. Number()
+ * alone would take "500.000" as 500 and "2e6" as 2000000.
+ */
+export const parseAmount = (value: string) =>
+  /^\d{1,12}$/.test(value) && Number(value) > 0 ? Number(value) : null;
+
 const percent = new Intl.NumberFormat("id-ID", {
   maximumFractionDigits: 1,
   roundingMode: "floor",

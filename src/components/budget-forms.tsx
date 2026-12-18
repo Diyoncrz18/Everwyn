@@ -115,10 +115,10 @@ function BudgetFields({
         label="Jumlah per bulan (Rp, tanpa titik)"
         name="amount"
         type="number"
-        inputMode="decimal"
+        inputMode="numeric"
         min={1}
-        max={999_999_999_999.99}
-        step="any"
+        max={999_999_999_999}
+        step={1}
         placeholder="2000000"
         defaultValue={amount}
         required

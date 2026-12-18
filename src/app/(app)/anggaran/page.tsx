@@ -155,7 +155,7 @@ async function Budgets({
               >
                 <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                   <p className="font-medium wrap-anywhere">{category}</p>
-                  <p className="text-muted-foreground tabular-nums">
+                  <p className="text-muted-foreground tabular-nums wrap-anywhere">
                     {formatRupiah(total)}
                   </p>
                 </div>

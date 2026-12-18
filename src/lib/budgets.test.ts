@@ -6,6 +6,7 @@ import {
   budgetStatus,
   budgetUsage,
   categoryKey,
+  parseAmount,
   perDayLeft,
   percentUsed,
 } from "./budgets.ts";
@@ -133,4 +134,20 @@ test("the percent used rounds down, so it never reads as the next status", () =>
   assert.equal(percentUsed(1001, 1000), "100,1%");
   assert.equal(percentUsed(25_000, 1000), "2.500%");
   assert.equal(percentUsed(5, 0), "0%");
+});
+
+test("an amount is a plain whole number of rupiah from 1 to under 1 trillion", () => {
+  assert.equal(parseAmount("2000000"), 2_000_000);
+  assert.equal(parseAmount("999999999999"), 999_999_999_999);
+  for (const wrong of [
+    "",
+    "0",
+    "500.000",
+    "1.5",
+    "2e6",
+    "0x1E8480",
+    "-5",
+    "1000000000000",
+  ])
+    assert.equal(parseAmount(wrong), null, wrong);
 });
