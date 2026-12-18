@@ -79,4 +79,15 @@ join (values
 ) as n (box, title, content, color, tags, pinned, age) on n.box = b.name
 where u.email = 'demo@everwyn.test';
 
+insert into public.assets (user_id, name, category, status, purchased_on, purchase_price, current_value, warranty_until, location)
+select u.id, a.name, a.category, a.status, current_date - a.bought_ago, a.price, a.value, current_date + a.warranty_in, a.location
+from auth.users u
+cross join (values
+  ('Laptop kerja', 'electronics', 'owned', 400, 18000000, 13000000, 20, 'Rumah'),
+  ('Motor matic', 'vehicle', 'owned', 900, 24500000, 17000000, null, 'Garasi'),
+  ('Emas batangan 10 gram', 'jewelry', 'owned', 300, 11000000, 13500000, null, 'Brankas'),
+  ('Ponsel lama', 'electronics', 'sold', 1200, 6500000, 2000000, -800, null)
+) as a (name, category, status, bought_ago, price, value, warranty_in, location)
+where u.email = 'demo@everwyn.test';
+
 insert into private.super_admin (user_id) select id from auth.users where email = 'demo@everwyn.test';
