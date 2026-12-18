@@ -12,6 +12,7 @@ import {
   keyContext,
   loadAi,
 } from "@/lib/ai-server";
+import { ASSET_CATEGORIES, ASSET_STATUS, parsePrice } from "@/lib/assets";
 import { TIME_ZONE } from "@/lib/format";
 import { parseRepo } from "@/lib/github";
 import { parseTags } from "@/lib/notes";
@@ -213,6 +214,67 @@ export async function deleteNote(form: FormData): Promise<SaveResult> {
   const supabase = await createClient();
   const { error } = await supabase
     .from("notes")
+    .delete()
+    .eq("id", text(form, "id"));
+  return finish(error);
+}
+
+export async function saveAsset(form: FormData): Promise<SaveResult> {
+  const name = text(form, "name");
+  const category = text(form, "category");
+  const status = text(form, "status") || "owned";
+  const location = text(form, "location");
+  const notes = text(form, "notes");
+  const [purchase_price, current_value] = [
+    "purchase_price",
+    "current_value",
+  ].map((field) => parsePrice(text(form, field)));
+  if (!name) return "Nama wajib diisi.";
+  if (name.length > 120) return "Nama paling panjang 120 karakter.";
+  if (!Object.hasOwn(ASSET_CATEGORIES, category))
+    return "Pilih kategori dari daftar.";
+  if (!Object.hasOwn(ASSET_STATUS, status)) return "Pilih status dari daftar.";
+  if (purchase_price === undefined || current_value === undefined)
+    return "Isi harga dengan angka biasa tanpa titik, misalnya 18000000, dan tidak negatif.";
+  if (location.length > 200) return "Lokasi paling panjang 200 karakter.";
+  if (notes.length > 1000) return "Catatan paling panjang 1000 karakter.";
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("assets").upsert({
+    id: rowId(form),
+    name,
+    category,
+    status,
+    purchased_on: text(form, "purchased_on") || null,
+    purchase_price,
+    current_value,
+    warranty_until: text(form, "warranty_until") || null,
+    location: location || null,
+    notes: notes || null,
+    updated_at: new Date().toISOString(),
+  });
+  return finish(error);
+}
+
+/** Sold and lost assets stay, so their history is kept. */
+export async function markAsset(
+  id: string,
+  status: string,
+): Promise<SaveResult> {
+  if (!Object.hasOwn(ASSET_STATUS, status)) return "Pilih status dari daftar.";
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("assets")
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  return finish(error);
+}
+
+export async function deleteAsset(form: FormData): Promise<SaveResult> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("assets")
     .delete()
     .eq("id", text(form, "id"));
   return finish(error);
