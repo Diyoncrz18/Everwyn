@@ -2,6 +2,7 @@ import { isToolUIPart } from "ai";
 import {
   CalendarDays,
   FolderKanban,
+  Gem,
   NotebookPen,
   Wallet,
   type LucideIcon,
@@ -20,6 +21,7 @@ import {
 } from "@/app/(app)/actions";
 import { Button } from "@/components/ui/button";
 import { nameCard, type CardOutput, type PreparedCard } from "@/lib/ai";
+import { ASSET_STATUS, worthOf } from "@/lib/assets";
 import type { AiMessage } from "@/lib/ai-server";
 import { formatDay, formatRupiah, formatTimes } from "@/lib/format";
 import { NO_BOX } from "@/lib/notes";
@@ -32,6 +34,7 @@ const TASKS: Record<string, string> = {
   "tool-readFinance": "Membaca keuangan",
   "tool-readMeetings": "Membaca jadwal",
   "tool-readProjects": "Membaca proyek",
+  "tool-readAssets": "Membaca aset",
   "tool-searchNotes": "Membaca catatan",
   "tool-addTransaction": "Menyiapkan transaksi",
   "tool-addMeeting": "Menyiapkan meeting",
@@ -162,6 +165,42 @@ export function AiResult({
           />
         </Result>
       );
+    case "tool-readAssets": {
+      const { summary, assets } = part.output;
+      return (
+        <Result icon={Gem} title="Aset" href="/aset">
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3">
+            {[
+              { label: "Nilai sekarang", value: summary.value },
+              { label: "Harga beli", value: summary.cost },
+            ].map(({ label, value }) => (
+              <div key={label}>
+                <dt className="text-xs text-muted-foreground">{label}</dt>
+                <dd className="text-base font-semibold">
+                  {formatRupiah(value)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <Rows
+            empty="Belum ada aset."
+            rows={assets.map((asset) => {
+              const worth = worthOf(asset);
+              return {
+                key: asset.id,
+                label: asset.name,
+                detail:
+                  asset.status !== "owned"
+                    ? ASSET_STATUS[asset.status]?.label
+                    : worth === null
+                      ? "Belum ada nilai"
+                      : formatRupiah(worth),
+              };
+            })}
+          />
+        </Result>
+      );
+    }
     case "tool-searchNotes": {
       const { query, found, notes } = part.output;
       return (

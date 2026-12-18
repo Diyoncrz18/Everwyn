@@ -215,3 +215,77 @@ test("tells the AI what every card needs", async () => {
     assert.doesNotMatch(JSON.stringify(schema), /"(pattern|format|id)"/);
   }
 });
+
+const asset = (fields: object) => ({
+  id: "1",
+  name: "Laptop",
+  category: "electronics",
+  status: "owned",
+  purchased_on: null,
+  purchase_price: null,
+  current_value: null,
+  warranty_until: null,
+  location: null,
+  notes: null,
+  ...fields,
+});
+
+/** What readAssets gives the AI when the database returns these rows. */
+async function readAssets(data: object[] | null) {
+  const { readAssets } = createTools({
+    from: (table: string) => {
+      assert.equal(table, "assets");
+      return {
+        select: () => ({
+          order: async () => ({
+            data,
+            error: data ? null : { message: "tidak terbaca" },
+          }),
+        }),
+      };
+    },
+  } as never);
+  return (await readAssets.execute!(
+    {},
+    { toolCallId: "1", messages: [], context: {} },
+  )) as {
+    assets: { name: string }[];
+    summary: object;
+  };
+}
+
+test("reads every asset, owned ones first, with totals of the owned ones", async () => {
+  const { assets, summary } = await readAssets([
+    asset({ name: "Ponsel lama", status: "sold", purchase_price: 6_500_000 }),
+    asset({
+      name: "Laptop",
+      purchase_price: 18_000_000,
+      current_value: 13_000_000,
+    }),
+    asset({ name: "Cincin", status: "gone", current_value: 3_000_000 }),
+    asset({ name: "Motor", purchase_price: 24_500_000 }),
+    asset({ name: "Kursi" }),
+  ]);
+  assert.deepEqual(
+    assets.map(({ name }) => name),
+    ["Laptop", "Motor", "Kursi", "Ponsel lama", "Cincin"],
+  );
+  assert.deepEqual(summary, {
+    count: 3,
+    value: 37_500_000,
+    cost: 42_500_000,
+    unvalued: 1,
+  });
+  assert.deepEqual(
+    assets[0],
+    asset({
+      name: "Laptop",
+      purchase_price: 18_000_000,
+      current_value: 13_000_000,
+    }),
+  );
+});
+
+test("says when the assets cannot be read", async () => {
+  await assert.rejects(readAssets(null), /tidak terbaca/);
+});

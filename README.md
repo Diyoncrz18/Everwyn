@@ -30,10 +30,11 @@ Open source, bisa dijalankan sendiri, dan data sepenuhnya milik Anda.
 - **Jadwal:** kalender dengan tampilan bulan, minggu, hari, dan agenda, plus kategori berwarna.
 - **Proyek:** status, tanggal mulai dan selesai, penanda terlambat, dan tautan repositori GitHub. Halaman detailnya mengumpulkan transaksi dan meeting tiap proyek, lengkap dengan selisih pemasukan dan pengeluarannya.
 - **Catatan:** kumpulkan ide dalam kotak per topik. Isinya teks atau tautan, dengan tag, warna, sematan, arsip, dan pencarian dari semua kotak.
+- **Aset:** catat barang dan investasi milik Anda, seperti laptop, motor, rumah, emas, atau saham, lalu lihat total nilainya dibanding harga beli. Aset yang dijual atau hilang tetap tersimpan sebagai riwayat, dan garansi yang hampir habis diberi tanda.
 - **Login:** dengan email dan password, atau dengan Google kalau diaktifkan.
 - **Profil:** ganti nama dan password dari menu akun di kanan atas.
 - **Pengguna:** satu super admin bisa melihat semua akun, lalu memblokir, membuka blokir, atau menghapusnya. Isi akun orang lain tidak ditampilkan.
-- **AI:** tanya jawab lewat [9router](https://github.com/decolua/9router) atau API lain yang kompatibel dengan OpenAI. Alamat, kunci, dan modelnya diatur di halaman Pengaturan. Untuk menjawab, AI bisa membaca keuangan, jadwal, proyek, dan catatan Anda, lalu menampilkannya sebagai kartu. AI juga bisa menyiapkan transaksi, meeting, dan catatan baru, misalnya dari "catat makan siang 50 ribu" atau "rapat tim besok jam 2 siang", dan semuanya baru tersimpan setelah Anda menekan Simpan. Selain itu AI tidak bisa mengubah data. Data yang dibaca dan nama kategori keuangan Anda dikirim ke server AI yang Anda atur. Percakapan tidak disimpan.
+- **AI:** tanya jawab lewat [9router](https://github.com/decolua/9router) atau API lain yang kompatibel dengan OpenAI. Alamat, kunci, dan modelnya diatur di halaman Pengaturan. Untuk menjawab, AI bisa membaca keuangan, jadwal, proyek, catatan, dan aset Anda, lalu menampilkannya sebagai kartu. AI juga bisa menyiapkan transaksi, meeting, dan catatan baru, misalnya dari "catat makan siang 50 ribu" atau "rapat tim besok jam 2 siang", dan semuanya baru tersimpan setelah Anda menekan Simpan. Selain itu AI tidak bisa mengubah data. Data yang dibaca dan nama kategori keuangan Anda dikirim ke server AI yang Anda atur. Percakapan tidak disimpan.
 - **Nyaman dipakai:** mode terang dan gelap, serta tampilan yang menyesuaikan ponsel.
 - **Data terpisah per pengguna:** dijaga Row Level Security di database dan diuji otomatis.
 
@@ -189,6 +190,7 @@ supabase/
 - [x] Jadwal dan kategori meeting
 - [x] Proyek, terhubung ke transaksi dan meeting
 - [x] Catatan
+- [x] Aset
 - [x] Tanya jawab dengan AI, lewat 9router atau API sejenis
 - [x] Tambah transaksi, meeting, dan catatan lewat AI
 - [ ] Meeting berulang
