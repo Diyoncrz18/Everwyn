@@ -1,4 +1,5 @@
 export const GOOD = "bg-teal-600/10 text-teal-700 dark:text-teal-400";
+export const WARN = "bg-amber-600/10 text-amber-700 dark:text-amber-400";
 export const BAD = "bg-rose-600/10 text-rose-700 dark:text-rose-400";
 
 export const PROJECT_STATUS: Record<

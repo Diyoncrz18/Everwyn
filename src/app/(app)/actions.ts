@@ -13,6 +13,7 @@ import {
   loadAi,
 } from "@/lib/ai-server";
 import { ASSET_CATEGORIES, ASSET_STATUS, parsePrice } from "@/lib/assets";
+import { categoryKey } from "@/lib/budgets";
 import { TIME_ZONE } from "@/lib/format";
 import { parseRepo } from "@/lib/github";
 import { parseTags } from "@/lib/notes";
@@ -275,6 +276,37 @@ export async function deleteAsset(form: FormData): Promise<SaveResult> {
   const supabase = await createClient();
   const { error } = await supabase
     .from("assets")
+    .delete()
+    .eq("id", text(form, "id"));
+  return finish(error);
+}
+
+export async function saveBudget(form: FormData): Promise<SaveResult> {
+  const category = text(form, "category");
+  const amount = Number(text(form, "amount"));
+  if (!category) return "Kategori wajib diisi.";
+  if (category.length > 60) return "Kategori paling panjang 60 karakter.";
+  if (categoryKey(category) === categoryKey("Tanpa kategori"))
+    return "Pengeluaran tanpa kategori tidak bisa diberi anggaran.";
+  if (!(amount > 0 && amount < 1e12))
+    return "Isi jumlah dengan angka biasa tanpa titik, misalnya 2000000, lebih dari 0.";
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("budgets").upsert({
+    id: rowId(form),
+    category,
+    amount,
+    updated_at: new Date().toISOString(),
+  });
+  // The unique index matches categories ignoring case and outer spaces.
+  if (error?.code === "23505") return "Anggaran untuk kategori ini sudah ada.";
+  return finish(error);
+}
+
+export async function deleteBudget(form: FormData): Promise<SaveResult> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("budgets")
     .delete()
     .eq("id", text(form, "id"));
   return finish(error);
