@@ -19,7 +19,7 @@ const billDialog = {
   className: "max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-lg",
 };
 
-const money = {
+export const money = {
   type: "number",
   inputMode: "numeric",
   min: 1,

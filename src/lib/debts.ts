@@ -29,6 +29,10 @@ export const DEBT_KIND: Record<
   receivable: { label: "Piutang", tab: "piutang", prefix: "Piutang dari" },
 };
 
+/** "Utang ke Andi" or "Piutang dari Rina". */
+export const debtTitle = (debt: Pick<Debt, "kind" | "person">) =>
+  `${DEBT_KIND[debt.kind]?.prefix} ${debt.person}`;
+
 type Status = "paid" | "late" | "soon" | "later" | "open";
 
 const sum = (rows: { amount: number }[]) =>
@@ -46,6 +50,16 @@ export const withBalance = (
     const paid = sum(own);
     return { ...debt, paid, left: debt.amount - paid, payments: own };
   });
+
+/** By due date, those without one last, then by the day it started. */
+export const byDue = (a: Debt, b: Debt) =>
+  Number(!a.due_on) - Number(!b.due_on) ||
+  (a.due_on ?? "").localeCompare(b.due_on ?? "") ||
+  a.started_on.localeCompare(b.started_on);
+
+/** By the last payment, newest first. */
+export const byLastPayment = (a: DebtBalance, b: DebtBalance) =>
+  (b.payments[0]?.paid_on ?? "").localeCompare(a.payments[0]?.paid_on ?? "");
 
 export function debtStatus(debt: DebtBalance, today: string): Status {
   if (debt.left <= 0) return "paid";
