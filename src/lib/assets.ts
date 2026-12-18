@@ -36,6 +36,17 @@ export type Asset = Pick<
 export const worthOf = (asset: Asset) =>
   asset.current_value ?? asset.purchase_price;
 
+const percent = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 });
+
+/** "turun 27,8%" from the price to the value now, or null without both. */
+export function valueChange({ purchase_price, current_value }: Asset) {
+  if (!purchase_price || current_value === null) return null;
+  const change =
+    Math.round(((current_value - purchase_price) / purchase_price) * 1000) / 10;
+  if (change === 0) return "sama dengan harga beli";
+  return `${change > 0 ? "naik" : "turun"} ${percent.format(Math.abs(change))}%`;
+}
+
 /** Totals for the assets still owned. Sold and lost ones keep their history only. */
 export function summarize(assets: Asset[]) {
   const owned = assets.filter((asset) => asset.status === "owned");

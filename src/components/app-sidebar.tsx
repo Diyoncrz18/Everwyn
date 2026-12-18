@@ -3,6 +3,7 @@
 import {
   CalendarDays,
   FolderKanban,
+  Gem,
   LayoutDashboard,
   NotebookPen,
   Sparkles,
@@ -31,6 +32,7 @@ const ITEMS = [
   { title: "Jadwal", href: "/jadwal", icon: CalendarDays },
   { title: "Proyek", href: "/proyek", icon: FolderKanban },
   { title: "Catatan", href: "/catatan", icon: NotebookPen },
+  { title: "Aset", href: "/aset", icon: Gem },
   { title: "AI", href: "/ai", icon: Sparkles },
 ];
 
