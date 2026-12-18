@@ -50,13 +50,13 @@ function BillItem({ bill, today }: { bill: Bill; today: string }) {
   const closeDialog = () => setDialog(null);
 
   return (
-    <li className="flex items-start gap-3 px-4 py-4 sm:px-6 @3xl:items-center">
-      <div className="grid min-w-0 flex-1 gap-1 @3xl:grid-cols-[minmax(0,1fr)_10rem_13rem_11rem_auto] @3xl:items-center @3xl:gap-4">
+    <li className="flex items-start gap-3 px-4 py-4 sm:px-6 @5xl:items-center">
+      <div className="grid min-w-0 flex-1 gap-1 @5xl:grid-cols-[minmax(0,1fr)_10rem_13rem_11rem_auto] @5xl:items-center @5xl:gap-4">
         <div className="min-w-0">
           <h3 className="font-medium wrap-anywhere">{bill.name}</h3>
           <p className="text-muted-foreground wrap-anywhere">{bill.category}</p>
         </div>
-        <p className="tabular-nums wrap-anywhere @3xl:text-right">
+        <p className="tabular-nums wrap-anywhere @5xl:text-right">
           {formatRupiah(bill.amount)}
         </p>
         <p className="text-muted-foreground">{repeatLabel(bill)}</p>
@@ -67,7 +67,7 @@ function BillItem({ bill, today }: { bill: Bill; today: string }) {
           </Badge>
         </div>
         {bill.active && (
-          <div className="mt-2 @3xl:mt-0">
+          <div className="mt-2 @5xl:mt-0">
             <PayBill bill={bill} today={today} />
           </div>
         )}
