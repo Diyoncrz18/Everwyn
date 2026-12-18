@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  byDue,
+  byLastPayment,
   type Debt,
   type DebtPayment,
   debtDueLabel,
@@ -143,4 +145,43 @@ test("no debts sum to 0", () => {
     receivableLate: 0,
     net: 0,
   });
+});
+
+test("unpaid debts go by due date, those without one last, then by start", () => {
+  const rows = withBalance(
+    [
+      debt("none, started late", { started_on: "2026-12-05" }),
+      debt("later", { due_on: "2027-02-01" }),
+      debt("none, started early", { started_on: "2026-11-01" }),
+      debt("sooner", { due_on: "2027-01-22", started_on: "2026-12-20" }),
+      debt("sooner, started first", { due_on: "2027-01-22" }),
+    ],
+    [],
+  );
+  assert.deepEqual(
+    rows.sort(byDue).map((row) => row.id),
+    [
+      "sooner, started first",
+      "sooner",
+      "later",
+      "none, started early",
+      "none, started late",
+    ],
+  );
+});
+
+test("paid debts go by their last payment, newest first", () => {
+  const rows = withBalance(
+    [debt("old"), debt("new"), debt("middle")],
+    [
+      payment("old", 1_000_000, "2026-12-10"),
+      payment("new", 400_000, "2026-12-11"),
+      payment("new", 600_000, "2027-01-15"),
+      payment("middle", 1_000_000, "2027-01-02"),
+    ],
+  );
+  assert.deepEqual(
+    rows.sort(byLastPayment).map((row) => row.id),
+    ["new", "middle", "old"],
+  );
 });
