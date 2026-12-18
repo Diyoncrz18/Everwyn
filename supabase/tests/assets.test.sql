@@ -45,9 +45,9 @@ set local request.jwt.claims = '{"role":"anon"}';
 select throws_ok('select * from public.assets', '42501', null, 'visitors who are not signed in cannot read assets');
 
 reset role;
-select is((select count(*) from public.assets), 1::bigint, 'the asset is still there');
+select is((select count(*) from public.assets where user_id = '00000000-0000-0000-0000-0000000000a1'), 1::bigint, 'the asset is still there');
 delete from auth.users where id = '00000000-0000-0000-0000-0000000000a1';
-select is((select count(*) from public.assets), 0::bigint, 'assets go with their account');
+select is((select count(*) from public.assets where user_id = '00000000-0000-0000-0000-0000000000a1'), 0::bigint, 'assets go with their account');
 
 select * from finish();
 rollback;
