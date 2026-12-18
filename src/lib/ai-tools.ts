@@ -9,6 +9,13 @@ import { parseDate } from "./calendar.ts";
 import { parseMonth } from "./cashflow.ts";
 import type { Database } from "./database.types.ts";
 import { addDays, addMonths, daysIn } from "./dates.ts";
+import {
+  byDue,
+  byLastPayment,
+  debtStatus,
+  debtSummary,
+  withBalance,
+} from "./debts.ts";
 import { midnight, toDateString, toLocal } from "./format.ts";
 import { matches, parseTags } from "./notes.ts";
 import { isLate } from "./project-status.ts";
@@ -356,6 +363,38 @@ export const createTools = (supabase: SupabaseClient<Database>) => ({
               repeat_label: repeatLabel(bill),
             })),
         ),
+      };
+    },
+  }),
+
+  readDebts: tool({
+    description:
+      "Membaca semua utang dan piutang pengguna. kind payable adalah utang (uang yang pengguna pinjam dari person), receivable adalah piutang (uang yang pengguna pinjamkan kepada person). amount jumlah pinjaman, started_on tanggal pinjam, due_on jatuh tempo (boleh kosong), paid yang sudah dibayar lewat cicilan (payments, terbaru dulu), left sisanya. status: paid lunas, late terlambat (jatuh tempo sebelum today), soon dalam 7 hari, later lebih dari 7 hari lagi, open tanpa jatuh tempo. Yang belum lunas didahulukan, urut jatuh tempo. summary dari yang belum lunas: payable dan payableCount (utang belum dibayar), payableLate, receivable dan receivableCount (piutang belum diterima), receivableLate, net (piutang dikurangi utang). Utang piutang tidak dicatat di Keuangan. Nilainya rupiah.",
+    inputSchema: z.object({}),
+    async execute() {
+      const today = toDateString(new Date());
+      const [debts, payments] = await Promise.all([
+        supabase
+          .from("debts")
+          .select("id, kind, person, amount, started_on, due_on, notes")
+          .order("person"),
+        supabase
+          .from("debt_payments")
+          .select("id, debt_id, amount, paid_on, note")
+          .order("created_at", { ascending: false }),
+      ]);
+      const error = debts.error ?? payments.error;
+      if (error) throw new Error(error.message);
+
+      const rows = withBalance(debts.data ?? [], payments.data ?? []);
+      return {
+        today,
+        summary: debtSummary(rows, today),
+        // The card only shows the first few, so unpaid debts go first.
+        debts: [
+          ...rows.filter((debt) => debt.left > 0).sort(byDue),
+          ...rows.filter((debt) => debt.left <= 0).sort(byLastPayment),
+        ].map((debt) => ({ ...debt, status: debtStatus(debt, today) })),
       };
     },
   }),

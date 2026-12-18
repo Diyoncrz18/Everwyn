@@ -56,8 +56,9 @@ export function DeleteUser({ user }: { user: User }) {
       <input type="hidden" name="email" value={user.email} />
       <p className="min-w-0 break-words text-muted-foreground">
         Akun {user.email} dan semua isinya akan dihapus permanen: transaksi,
-        anggaran, tagihan, meeting, proyek, catatan, aset, dan pengaturan AI.
-        Orang ini bisa mendaftar lagi. Untuk mencegahnya, pakai Blokir.
+        anggaran, tagihan, utang piutang, meeting, proyek, catatan, aset, dan
+        pengaturan AI. Orang ini bisa mendaftar lagi. Untuk mencegahnya, pakai
+        Blokir.
       </p>
       <InputField
         label="Ketik email akun ini untuk menghapus"

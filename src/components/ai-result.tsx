@@ -4,6 +4,7 @@ import {
   ChartPie,
   FolderKanban,
   Gem,
+  HandCoins,
   NotebookPen,
   Receipt,
   Wallet,
@@ -27,6 +28,7 @@ import { ASSET_STATUS, worthOf } from "@/lib/assets";
 import type { AiMessage } from "@/lib/ai-server";
 import { dueLabel } from "@/lib/bills";
 import { BUDGET_STATUS } from "@/lib/budgets";
+import { debtDueLabel, debtTitle } from "@/lib/debts";
 import { formatDay, formatRupiah, formatTimes } from "@/lib/format";
 import { NO_BOX } from "@/lib/notes";
 import { PROJECT_STATUS } from "@/lib/project-status";
@@ -41,6 +43,7 @@ const TASKS: Record<string, string> = {
   "tool-readAssets": "Membaca aset",
   "tool-readBudgets": "Membaca anggaran",
   "tool-readBills": "Membaca tagihan",
+  "tool-readDebts": "Membaca utang piutang",
   "tool-searchNotes": "Membaca catatan",
   "tool-addTransaction": "Menyiapkan transaksi",
   "tool-addMeeting": "Menyiapkan meeting",
@@ -266,6 +269,34 @@ export function AiResult({
               key: bill.id,
               label: bill.name,
               detail: `${formatRupiah(bill.amount)}, ${dueLabel(bill, today)}`,
+            }))}
+          />
+        </Result>
+      );
+    }
+    case "tool-readDebts": {
+      const { today, summary, debts } = part.output;
+      return (
+        <Result icon={HandCoins} title="Utang piutang" href="/utang-piutang">
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3">
+            {[
+              { label: "Utang belum dibayar", value: summary.payable },
+              { label: "Piutang belum diterima", value: summary.receivable },
+            ].map(({ label, value }) => (
+              <div key={label}>
+                <dt className="text-xs text-muted-foreground">{label}</dt>
+                <dd className="text-base font-semibold">
+                  {formatRupiah(value)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <Rows
+            empty="Belum ada utang piutang."
+            rows={debts.map((debt) => ({
+              key: debt.id,
+              label: debtTitle(debt),
+              detail: `${debt.left > 0 ? `Sisa ${formatRupiah(debt.left)}, ` : ""}${debtDueLabel(debt, today)}`,
             }))}
           />
         </Result>
