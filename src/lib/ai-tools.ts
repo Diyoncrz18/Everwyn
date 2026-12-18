@@ -291,7 +291,7 @@ export const createTools = (supabase: SupabaseClient<Database>) => ({
     inputSchema: z.object({
       month: z
         .string()
-        .optional()
+        .nullish()
         .describe("Bulan YYYY-MM, kosongkan untuk bulan ini"),
     }),
     async execute(input) {

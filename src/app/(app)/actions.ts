@@ -13,7 +13,7 @@ import {
   loadAi,
 } from "@/lib/ai-server";
 import { ASSET_CATEGORIES, ASSET_STATUS, parsePrice } from "@/lib/assets";
-import { categoryKey } from "@/lib/budgets";
+import { categoryKey, parseAmount } from "@/lib/budgets";
 import { TIME_ZONE } from "@/lib/format";
 import { parseRepo } from "@/lib/github";
 import { parseTags } from "@/lib/notes";
@@ -283,13 +283,13 @@ export async function deleteAsset(form: FormData): Promise<SaveResult> {
 
 export async function saveBudget(form: FormData): Promise<SaveResult> {
   const category = text(form, "category");
-  const amount = Number(text(form, "amount"));
+  const amount = parseAmount(text(form, "amount"));
   if (!category) return "Kategori wajib diisi.";
   if (category.length > 60) return "Kategori paling panjang 60 karakter.";
   if (categoryKey(category) === categoryKey("Tanpa kategori"))
     return "Pengeluaran tanpa kategori tidak bisa diberi anggaran.";
-  if (!(amount > 0 && amount < 1e12))
-    return "Isi jumlah dengan angka biasa tanpa titik, misalnya 2000000, lebih dari 0.";
+  if (amount === null)
+    return "Isi jumlah lebih dari 0 dengan angka biasa tanpa titik, misalnya 2000000.";
 
   const supabase = await createClient();
   const { error } = await supabase.from("budgets").upsert({

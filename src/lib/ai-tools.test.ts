@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { asSchema } from "ai";
+import type { z } from "zod";
 
 import { createTools, newMeeting, newTransaction, period } from "./ai-tools.ts";
 import { addDays } from "./dates.ts";
@@ -293,7 +294,7 @@ test("says when the assets cannot be read", async () => {
 
 /** What readBudgets gives the AI, and the dates it asked spending for. */
 async function readBudgets(
-  month: string,
+  month: string | null,
   budgets: object[] | null,
   spending: object[] = [],
 ) {
@@ -361,10 +362,20 @@ test("reads the budgets of a month with what was spent", async () => {
 
 test("reads this month when the month is empty, wrong, or still to come", async () => {
   const thisMonth = toDateString(new Date()).slice(0, 7);
-  for (const month of ["", "Februari", "2099-01"])
-    assert.equal((await readBudgets(month, [])).month, thisMonth, month);
+  for (const month of ["", null, "Februari", "2099-01"])
+    assert.equal(
+      (await readBudgets(month, [])).month,
+      thisMonth,
+      String(month),
+    );
 });
 
 test("says when the budgets cannot be read", async () => {
   await assert.rejects(readBudgets("", null), /tidak terbaca/);
+});
+
+test("lets the AI leave out the month or send null for it", () => {
+  const schema = createTools({} as never).readBudgets.inputSchema as z.ZodType;
+  for (const input of [{}, { month: null }, { month: "2026-02" }])
+    assert.equal(schema.safeParse(input).success, true, JSON.stringify(input));
 });
