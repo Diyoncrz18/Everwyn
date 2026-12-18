@@ -60,7 +60,7 @@ async function Schedule({
   const date = parseDate(tanggal, today);
   // Every view shows part of this month's whole weeks, as does the mini calendar.
   const grid = monthGrid(date);
-  const [visible, next, saved, projectRows] = await Promise.all([
+  const [visible, next, saved, projectRows, due] = await Promise.all([
     supabase
       .from("meetings")
       .select(MEETING_COLUMNS)
@@ -75,8 +75,21 @@ async function Schedule({
       .limit(5),
     supabase.from("meeting_categories").select("id, name, color").order("name"),
     supabase.from("projects").select("id, name").order("name"),
+    supabase
+      .from("bills")
+      .select("id, name, amount, next_due_on")
+      .eq("active", true)
+      .gte("next_due_on", grid[0])
+      .lte("next_due_on", grid[grid.length - 1])
+      .order("next_due_on")
+      .order("name"),
   ]);
-  const error = visible.error ?? next.error ?? saved.error ?? projectRows.error;
+  const error =
+    visible.error ??
+    next.error ??
+    saved.error ??
+    projectRows.error ??
+    due.error;
   if (error) throw new Error(`Gagal memuat jadwal: ${error.message}`);
 
   const categories = saved.data ?? [];
@@ -85,6 +98,8 @@ async function Schedule({
   const meetings = (visible.data ?? [])
     .filter((row) => !selected || row.category_id === selected)
     .map((row) => toMeeting(row, categories));
+  // Bills have no meeting category, so a category filter hides them.
+  const bills = selected ? [] : (due.data ?? []);
   const upcoming = (next.data ?? []).map((row) => toMeeting(row, categories));
   const urlWith =
     (category?: string): UrlFor =>
@@ -117,6 +132,7 @@ async function Schedule({
             view={view}
             url={url}
             busy={new Set(meetings.map((meeting) => meeting.date))}
+            due={new Set(bills.map((bill) => bill.next_due_on))}
           />
         </section>
         <section className="border-b p-4 xl:border-t">
@@ -234,7 +250,7 @@ async function Schedule({
 
         <Card className={cn(CARD, "gap-0 py-0")}>
           {view === "bulan" && (
-            <MonthView {...calendar} days={grid} month={month} />
+            <MonthView {...calendar} days={grid} month={month} bills={bills} />
           )}
           {view === "minggu" && <TimeView {...calendar} days={weekOf(date)} />}
           {view === "hari" && <TimeView {...calendar} days={[date]} />}
@@ -242,6 +258,7 @@ async function Schedule({
             <AgendaView
               {...calendar}
               days={grid.filter((day) => day.startsWith(month))}
+              bills={bills}
             />
           )}
         </Card>
@@ -285,6 +302,7 @@ function MiniCalendar({
   view,
   url,
   busy,
+  due,
 }: {
   days: string[];
   date: string;
@@ -292,6 +310,7 @@ function MiniCalendar({
   view: View;
   url: UrlFor;
   busy: Set<string>;
+  due: Set<string>;
 }) {
   const month = date.slice(0, 7);
 
@@ -320,29 +339,35 @@ function MiniCalendar({
             {formatDay(day, { weekday: "short" })}
           </span>
         ))}
-        {days.map((day) => (
-          <Link
-            key={day}
-            href={url("hari", day)}
-            aria-label={`${formatDay(day, { dateStyle: "long" })}${busy.has(day) ? ", ada meeting" : ""}`}
-            aria-current={day === today ? "date" : undefined}
-            className={cn(
-              "relative grid size-8 place-items-center rounded-md hover:bg-muted",
-              !day.startsWith(month) && "text-muted-foreground/60",
-              day === date && "ring-1 ring-foreground",
-              day === today &&
-                "bg-primary text-primary-foreground hover:bg-primary/80",
-            )}
-          >
-            {Number(day.slice(8))}
-            {busy.has(day) && (
-              <span
-                aria-hidden
-                className="absolute bottom-1 size-1 rounded-full bg-current"
-              />
-            )}
-          </Link>
-        ))}
+        {days.map((day) => {
+          const marks = [
+            busy.has(day) && "meeting",
+            due.has(day) && "tagihan",
+          ].filter(Boolean);
+          return (
+            <Link
+              key={day}
+              href={url("hari", day)}
+              aria-label={`${formatDay(day, { dateStyle: "long" })}${marks.length ? `, ada ${marks.join(" dan ")}` : ""}`}
+              aria-current={day === today ? "date" : undefined}
+              className={cn(
+                "relative grid size-8 place-items-center rounded-md hover:bg-muted",
+                !day.startsWith(month) && "text-muted-foreground/60",
+                day === date && "ring-1 ring-foreground",
+                day === today &&
+                  "bg-primary text-primary-foreground hover:bg-primary/80",
+              )}
+            >
+              {Number(day.slice(8))}
+              {marks.length > 0 && (
+                <span
+                  aria-hidden
+                  className="absolute bottom-1 size-1 rounded-full bg-current"
+                />
+              )}
+            </Link>
+          );
+        })}
       </div>
     </>
   );
