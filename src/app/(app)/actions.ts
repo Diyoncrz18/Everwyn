@@ -13,7 +13,7 @@ import {
   loadAi,
 } from "@/lib/ai-server";
 import { ASSET_CATEGORIES, ASSET_STATUS, parsePrice } from "@/lib/assets";
-import { BILL_REPEAT, isDate } from "@/lib/bills";
+import { BILL_REPEAT, dueDayFor, isDate } from "@/lib/bills";
 import { categoryKey, parseAmount } from "@/lib/budgets";
 import { TIME_ZONE, toDateString } from "@/lib/format";
 import { parseRepo } from "@/lib/github";
@@ -333,15 +333,22 @@ export async function saveBill(form: FormData): Promise<SaveResult> {
     return "Isi jatuh tempo berikutnya dengan tanggal yang ada.";
   if (notes.length > 500) return "Catatan paling panjang 500 karakter.";
 
+  const id = rowId(form);
   const supabase = await createClient();
+  const { data: saved } = id
+    ? await supabase
+        .from("bills")
+        .select("next_due_on, due_day")
+        .eq("id", id)
+        .maybeSingle()
+    : { data: null };
   const { error } = await supabase.from("bills").upsert({
-    id: rowId(form),
+    id,
     name,
     amount,
     category,
     repeat,
-    // Kept apart, so a bill on the 31st returns to the 31st after February.
-    due_day: Number(next_due_on.slice(8)),
+    due_day: dueDayFor(next_due_on, saved ?? undefined),
     next_due_on,
     notes: notes || null,
     updated_at: new Date().toISOString(),

@@ -1,6 +1,6 @@
 import type { Tables } from "./database.types.ts";
 import { addDays, addMonths } from "./dates.ts";
-import { formatDay } from "./format.ts";
+import { formatDay, formatRelativeDay } from "./format.ts";
 import { BAD, WARN } from "./project-status.ts";
 
 export type Bill = Pick<
@@ -39,6 +39,30 @@ export const BILL_STATUS: Record<Status, { label: string; className: string }> =
     later: { label: "Terjadwal", className: "bg-muted text-foreground" },
     stopped: { label: "Berhenti", className: "bg-muted text-muted-foreground" },
   };
+
+/** "Terlambat 2 hari", "Dalam 3 hari", "Terjadwal, 12 Mar" or "Berhenti". */
+export function dueLabel(bill: Bill, today: string) {
+  const status = billStatus(bill, today);
+  const date = bill.next_due_on;
+  if (status === "late")
+    return `Terlambat ${(Date.parse(today) - Date.parse(date)) / 86_400_000} hari`;
+  if (status === "soon") return formatRelativeDay(date, today);
+  if (status === "stopped") return BILL_STATUS.stopped.label;
+  const year = date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric";
+  return `Terjadwal, ${formatDay(date, { day: "numeric", month: "short", year })}`;
+}
+
+/**
+ * The day a bill falls on. Saved with the date it already had, it keeps its
+ * day, so a bill on the 31st shown on 28 February stays on the 31st.
+ */
+export const dueDayFor = (
+  next_due_on: string,
+  saved?: Pick<Bill, "next_due_on" | "due_day">,
+) =>
+  saved?.next_due_on === next_due_on
+    ? saved.due_day
+    : Number(next_due_on.slice(8));
 
 /** "Bulanan, tiap tanggal 5" or "Tahunan, tiap 12 Maret". */
 export const repeatLabel = (bill: Bill) =>
