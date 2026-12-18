@@ -51,6 +51,20 @@ export type Database = {
                   Relationships: [
 
                   ]
+                },"budgets": {
+                  Row: {
+                    "amount": number,"category": string,"created_at": string,"id": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"category": string,"created_at"?: string,"id"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "amount"?: number,"category"?: string,"created_at"?: string,"id"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+
+                  ]
                 },"meeting_categories": {
                   Row: {
                     "color": string,"created_at": string,"id": string,"name": string,"user_id": string
