@@ -5,6 +5,7 @@ import {
   type Asset,
   parsePrice,
   summarize,
+  valueChange,
   warrantyLabel,
   worthOf,
 } from "./assets.ts";
@@ -83,4 +84,15 @@ test("reads a price typed as a plain number", () => {
     "Infinity",
   ])
     assert.equal(parsePrice(wrong), undefined, wrong);
+});
+
+test("says how far the value moved from the price", () => {
+  const moved = (purchase_price: number | null, current_value: number | null) =>
+    valueChange(asset({ purchase_price, current_value }));
+  assert.equal(moved(18_000_000, 13_000_000), "turun 27,8%");
+  assert.equal(moved(11_000_000, 13_500_000), "naik 22,7%");
+  assert.equal(moved(1_000_000, 1_000_100), "sama dengan harga beli");
+  assert.equal(moved(null, 13_000_000), null);
+  assert.equal(moved(18_000_000, null), null);
+  assert.equal(moved(0, 5_000_000), null);
 });
