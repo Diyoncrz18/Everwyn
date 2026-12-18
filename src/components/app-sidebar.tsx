@@ -2,10 +2,18 @@
 
 import {
   CalendarDays,
+  ChartColumn,
+  ChartPie,
+  Contact,
   FolderKanban,
   Gem,
+  HandCoins,
+  Landmark,
   LayoutDashboard,
   NotebookPen,
+  PiggyBank,
+  Receipt,
+  ReceiptText,
   Sparkles,
   Wallet,
 } from "lucide-react";
@@ -26,14 +34,42 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 
-const ITEMS = [
-  { title: "Dasbor", href: "/", icon: LayoutDashboard },
-  { title: "Keuangan", href: "/keuangan", icon: Wallet },
-  { title: "Jadwal", href: "/jadwal", icon: CalendarDays },
-  { title: "Proyek", href: "/proyek", icon: FolderKanban },
-  { title: "Catatan", href: "/catatan", icon: NotebookPen },
-  { title: "Aset", href: "/aset", icon: Gem },
-  { title: "AI", href: "/ai", icon: Sparkles },
+const GROUPS = [
+  {
+    label: "Utama",
+    items: [
+      { title: "Dasbor", href: "/", icon: LayoutDashboard },
+      { title: "AI", href: "/ai", icon: Sparkles },
+    ],
+  },
+  {
+    label: "Finansial",
+    items: [
+      { title: "Keuangan", href: "/keuangan", icon: Wallet },
+      { title: "Rekening", href: "/rekening", icon: Landmark },
+      { title: "Anggaran", href: "/anggaran", icon: ChartPie },
+      { title: "Tagihan", href: "/tagihan", icon: Receipt },
+      { title: "Utang piutang", href: "/utang-piutang", icon: HandCoins },
+      { title: "Target tabungan", href: "/tabungan", icon: PiggyBank },
+      { title: "Aset", href: "/aset", icon: Gem },
+    ],
+  },
+  {
+    label: "Bisnis",
+    items: [
+      { title: "Klien", href: "/klien", icon: Contact },
+      { title: "Faktur", href: "/faktur", icon: ReceiptText },
+      { title: "Laporan", href: "/laporan", icon: ChartColumn },
+    ],
+  },
+  {
+    label: "Produktivitas",
+    items: [
+      { title: "Jadwal", href: "/jadwal", icon: CalendarDays },
+      { title: "Proyek", href: "/proyek", icon: FolderKanban },
+      { title: "Catatan", href: "/catatan", icon: NotebookPen },
+    ],
+  },
 ];
 
 export function AppSidebar() {
@@ -49,38 +85,41 @@ export function AppSidebar() {
         </span>
       </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel className="uppercase">Menu</SidebarGroupLabel>
-          <SidebarMenu>
-            {/* The path of a project is only known at request time. */}
-            <Suspense fallback={<NavItems />}>
-              <ActiveNavItems />
-            </Suspense>
-          </SidebarMenu>
-        </SidebarGroup>
+        {/* The path of a project is only known at request time. */}
+        <Suspense fallback={<NavGroups />}>
+          <ActiveNavGroups />
+        </Suspense>
       </SidebarContent>
     </Sidebar>
   );
 }
 
-function ActiveNavItems() {
-  return <NavItems pathname={usePathname()} />;
+function ActiveNavGroups() {
+  return <NavGroups pathname={usePathname()} />;
 }
 
-function NavItems({ pathname = "" }: { pathname?: string }) {
+function NavGroups({ pathname = "" }: { pathname?: string }) {
   const { setOpenMobile } = useSidebar();
+  const section = `/${pathname.split("/")[1]}`;
 
-  return ITEMS.map(({ title, href, icon: Icon }) => (
-    <SidebarMenuItem key={href}>
-      <SidebarMenuButton
-        tooltip={title}
-        isActive={href === `/${pathname.split("/")[1]}`}
-        className="h-10 gap-3 data-active:bg-primary data-active:text-primary-foreground data-active:hover:bg-primary data-active:hover:text-primary-foreground"
-        render={<Link href={href} onClick={() => setOpenMobile(false)} />}
-      >
-        <Icon />
-        <span>{title}</span>
-      </SidebarMenuButton>
-    </SidebarMenuItem>
+  return GROUPS.map(({ label, items }) => (
+    <SidebarGroup key={label}>
+      <SidebarGroupLabel className="uppercase">{label}</SidebarGroupLabel>
+      <SidebarMenu>
+        {items.map(({ title, href, icon: Icon }) => (
+          <SidebarMenuItem key={href}>
+            <SidebarMenuButton
+              tooltip={title}
+              isActive={href === section}
+              className="h-9 gap-3 data-active:bg-primary data-active:text-primary-foreground data-active:hover:bg-primary data-active:hover:text-primary-foreground"
+              render={<Link href={href} onClick={() => setOpenMobile(false)} />}
+            >
+              <Icon />
+              <span>{title}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        ))}
+      </SidebarMenu>
+    </SidebarGroup>
   ));
 }
