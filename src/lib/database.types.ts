@@ -35,7 +35,21 @@ export type Database = {
                     "api_key"?: string | null,"base_url"?: string,"model"?: string,"user_id"?: string
                   }
                   Relationships: [
-                    
+
+                  ]
+                },"assets": {
+                  Row: {
+                    "category": string,"created_at": string,"current_value": number | null,"id": string,"location": string | null,"name": string,"notes": string | null,"purchase_price": number | null,"purchased_on": string | null,"status": string,"updated_at": string,"user_id": string,"warranty_until": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "category"?: string,"created_at"?: string,"current_value"?: number | null,"id"?: string,"location"?: string | null,"name": string,"notes"?: string | null,"purchase_price"?: number | null,"purchased_on"?: string | null,"status"?: string,"updated_at"?: string,"user_id"?: string,"warranty_until"?: string | null
+                  }
+                  Update: {
+                    "category"?: string,"created_at"?: string,"current_value"?: number | null,"id"?: string,"location"?: string | null,"name"?: string,"notes"?: string | null,"purchase_price"?: number | null,"purchased_on"?: string | null,"status"?: string,"updated_at"?: string,"user_id"?: string,"warranty_until"?: string | null
+                  }
+                  Relationships: [
+
                   ]
                 },"meeting_categories": {
                   Row: {
