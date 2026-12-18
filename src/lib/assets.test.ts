@@ -42,6 +42,7 @@ test("sums only the assets still owned", () => {
     count: 2,
     value: 2_513_000_000.5,
     cost: 2_518_000_000.5,
+    gain: -5_000_000,
     unvalued: 0,
   });
 });
@@ -52,12 +53,19 @@ test("counts owned assets without any value, and their price only if set", () =>
     count: 3,
     value: 5,
     cost: 0,
+    gain: 0,
     unvalued: 2,
   });
 });
 
 test("an empty list sums to zero", () => {
-  assert.deepEqual(summarize([]), { count: 0, value: 0, cost: 0, unvalued: 0 });
+  assert.deepEqual(summarize([]), {
+    count: 0,
+    value: 0,
+    cost: 0,
+    gain: 0,
+    unvalued: 0,
+  });
 });
 
 test("says when a warranty runs out", () => {
@@ -95,4 +103,14 @@ test("says how far the value moved from the price", () => {
   assert.equal(moved(null, 13_000_000), null);
   assert.equal(moved(18_000_000, null), null);
   assert.equal(moved(0, 5_000_000), null);
+});
+
+test("compares value with price only for assets that have a price", () => {
+  const assets = [
+    asset({ current_value: 2_000_000_000 }),
+    asset({ purchase_price: 18_000_000, current_value: 13_000_000 }),
+    asset({ purchase_price: 5_000_000 }),
+    asset({ status: "sold", purchase_price: 1, current_value: 100 }),
+  ];
+  assert.equal(summarize(assets).gain, -5_000_000);
 });

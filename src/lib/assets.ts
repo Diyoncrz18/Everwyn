@@ -50,12 +50,15 @@ export function valueChange({ purchase_price, current_value }: Asset) {
 /** Totals for the assets still owned. Sold and lost ones keep their history only. */
 export function summarize(assets: Asset[]) {
   const owned = assets.filter((asset) => asset.status === "owned");
+  const priced = owned.filter((asset) => asset.purchase_price !== null);
   const sum = (values: (number | null)[]) =>
     values.reduce<number>((total, value) => total + (value ?? 0), 0);
   return {
     count: owned.length,
     value: sum(owned.map(worthOf)),
-    cost: sum(owned.map((asset) => asset.purchase_price)),
+    cost: sum(priced.map((asset) => asset.purchase_price)),
+    // Only against a known price: an inherited house is no gain of its whole value.
+    gain: sum(priced.map((asset) => worthOf(asset)! - asset.purchase_price!)),
     unvalued: owned.filter((asset) => worthOf(asset) === null).length,
   };
 }

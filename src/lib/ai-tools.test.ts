@@ -274,6 +274,7 @@ test("reads every asset, owned ones first, with totals of the owned ones", async
     count: 3,
     value: 37_500_000,
     cost: 42_500_000,
+    gain: -5_000_000,
     unvalued: 1,
   });
   assert.deepEqual(

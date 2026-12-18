@@ -49,7 +49,7 @@ async function Assets({
   if (error) throw new Error(`Gagal memuat aset: ${error.message}`);
 
   const today = toDateString(new Date());
-  const { count, value, cost, unvalued } = summarize(data);
+  const { count, value, cost, gain, unvalued } = summarize(data);
   // Owned assets are shown first, so "all" lists them by status, then name.
   const selected =
     status === "all"
@@ -71,9 +71,13 @@ async function Assets({
             {unvalued > 0 && `, ${unvalued} belum ada nilai`}
           </Figure>
           <Figure label="Harga beli" value={cost} />
-          <Figure label="Selisih" value={value - cost}>
+          <Figure label="Selisih" value={gain}>
             {cost > 0 ? (
-              <Change current={value} previous={cost} note="dari harga beli" />
+              <Change
+                current={cost + gain}
+                previous={cost}
+                note="dari harga beli"
+              />
             ) : (
               "Belum ada harga beli"
             )}
