@@ -338,7 +338,7 @@ export async function saveBill(form: FormData): Promise<SaveResult> {
   const { data: saved } = id
     ? await supabase
         .from("bills")
-        .select("next_due_on, due_day")
+        .select("next_due_on, due_day, repeat")
         .eq("id", id)
         .maybeSingle()
     : { data: null };
@@ -348,7 +348,7 @@ export async function saveBill(form: FormData): Promise<SaveResult> {
     amount,
     category,
     repeat,
-    due_day: dueDayFor(next_due_on, saved ?? undefined),
+    due_day: dueDayFor(next_due_on, repeat, saved ?? undefined),
     next_due_on,
     notes: notes || null,
     updated_at: new Date().toISOString(),

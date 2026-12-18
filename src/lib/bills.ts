@@ -53,14 +53,16 @@ export function dueLabel(bill: Bill, today: string) {
 }
 
 /**
- * The day a bill falls on. Saved with the date it already had, it keeps its
- * day, so a bill on the 31st shown on 28 February stays on the 31st.
+ * The day a bill falls on. Saved with the date and repeat it already had, it
+ * keeps its day, so a bill on the 31st shown on 28 February stays on the 31st.
+ * A new repeat starts from the date, so a yearly bill never says 31 February.
  */
 export const dueDayFor = (
   next_due_on: string,
-  saved?: Pick<Bill, "next_due_on" | "due_day">,
+  repeat: string,
+  saved?: Pick<Bill, "next_due_on" | "due_day" | "repeat">,
 ) =>
-  saved?.next_due_on === next_due_on
+  saved?.next_due_on === next_due_on && saved.repeat === repeat
     ? saved.due_day
     : Number(next_due_on.slice(8));
 

@@ -121,11 +121,16 @@ test("the due label says how late, how soon, or when", () => {
   );
 });
 
-test("a bill keeps its day when saved with the same date", () => {
-  const shown = { next_due_on: "2027-02-28", due_day: 31 };
-  assert.equal(dueDayFor("2027-02-28", shown), 31);
-  assert.equal(dueDayFor("2027-02-27", shown), 27);
-  assert.equal(dueDayFor("2027-03-05"), 5);
+test("a bill keeps its day when saved with the same date and repeat", () => {
+  const shown = { next_due_on: "2027-02-28", due_day: 31, repeat: "monthly" };
+  assert.equal(dueDayFor("2027-02-28", "monthly", shown), 31);
+  assert.equal(dueDayFor("2027-02-27", "monthly", shown), 27);
+  assert.equal(dueDayFor("2027-03-05", "monthly"), 5);
+});
+
+test("a bill made yearly takes the day of its date, not 31 February", () => {
+  const shown = { next_due_on: "2027-02-28", due_day: 31, repeat: "monthly" };
+  assert.equal(dueDayFor("2027-02-28", "yearly", shown), 28);
 });
 
 test("a date is a real YYYY-MM-DD day", () => {
