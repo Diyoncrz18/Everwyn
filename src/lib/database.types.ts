@@ -79,6 +79,40 @@ export type Database = {
                   Relationships: [
 
                   ]
+                },"debt_payments": {
+                  Row: {
+                    "amount": number,"created_at": string,"debt_id": string,"id": string,"note": string | null,"paid_on": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"created_at"?: string,"debt_id": string,"id"?: string,"note"?: string | null,"paid_on": string,"user_id"?: string
+                  }
+                  Update: {
+                    "amount"?: number,"created_at"?: string,"debt_id"?: string,"id"?: string,"note"?: string | null,"paid_on"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "debt_payments_user_id_debt_id_fkey"
+      columns: ["user_id","debt_id"]
+isOneToOne: false
+      referencedRelation: "debts"
+      referencedColumns: ["user_id","id"]
+    }
+                  ]
+                },"debts": {
+                  Row: {
+                    "amount": number,"created_at": string,"due_on": string | null,"id": string,"kind": string,"notes": string | null,"person": string,"started_on": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"created_at"?: string,"due_on"?: string | null,"id"?: string,"kind": string,"notes"?: string | null,"person": string,"started_on"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "amount"?: number,"created_at"?: string,"due_on"?: string | null,"id"?: string,"kind"?: string,"notes"?: string | null,"person"?: string,"started_on"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"meeting_categories": {
                   Row: {
                     "color": string,"created_at": string,"id": string,"name": string,"user_id": string

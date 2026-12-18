@@ -115,4 +115,26 @@ cross join (values
 ) as b (name, amount, category, repeat, due_in, active)
 where u.email = 'demo@everwyn.test';
 
+insert into public.debts (user_id, kind, person, amount, started_on, due_on, notes)
+select u.id, d.kind, d.person, d.amount, current_date - d.started_ago, current_date + d.due_in, d.notes
+from auth.users u
+cross join (values
+  ('payable', 'Koperasi kantor', 5000000, 60, 5, 'Pinjaman renovasi'),
+  ('payable', 'Andi', 200000, 12, null, null),
+  ('receivable', 'Rina', 1500000, 45, 20, null),
+  ('receivable', 'Dimas', 300000, 30, -4, null),
+  ('payable', 'Budi', 750000, 90, -30, 'Servis motor')
+) as d (kind, person, amount, started_ago, due_in, notes)
+where u.email = 'demo@everwyn.test';
+
+insert into public.debt_payments (user_id, debt_id, amount, paid_on)
+select d.user_id, d.id, p.amount, current_date - p.paid_ago
+from public.debts d
+join auth.users u on u.id = d.user_id
+join (values
+  ('Koperasi kantor', 1000000, 30), ('Koperasi kantor', 1000000, 2),
+  ('Rina', 500000, 10), ('Budi', 750000, 35)
+) as p (person, amount, paid_ago) on p.person = d.person
+where u.email = 'demo@everwyn.test';
+
 insert into private.super_admin (user_id) select id from auth.users where email = 'demo@everwyn.test';
