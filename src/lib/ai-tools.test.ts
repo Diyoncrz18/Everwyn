@@ -473,3 +473,87 @@ test("reads the bills, active ones first by due date, with their status", async 
 test("says when the bills cannot be read", async () => {
   await assert.rejects(readBills(null), /tidak terbaca/);
 });
+
+/** What readDebts gives the AI. */
+async function readDebts(debts: object[] | null, payments: object[] = []) {
+  const { readDebts } = createTools({
+    from: (table: string) => ({
+      select: () => ({
+        order: async () =>
+          table === "debts"
+            ? {
+                data: debts,
+                error: debts ? null : { message: "tidak terbaca" },
+              }
+            : { data: payments, error: null },
+      }),
+    }),
+  } as never);
+  return (await readDebts.execute!(
+    {},
+    { toolCallId: "1", messages: [], context: {} },
+  )) as {
+    today: string;
+    debts: { person: string; status: string; paid: number; left: number }[];
+    summary: { payable: number; receivable: number; net: number };
+  };
+}
+
+const debt = (person: string, fields: object = {}) => ({
+  id: person,
+  kind: "payable",
+  person,
+  amount: 1_000_000,
+  started_on: addDays(today, -30),
+  due_on: null,
+  notes: null,
+  ...fields,
+});
+
+test("reads the debts, unpaid ones first by due date, with what is left", async () => {
+  const {
+    today: read,
+    debts,
+    summary,
+  } = await readDebts(
+    [
+      debt("Andi"),
+      debt("Budi", { due_on: addDays(today, -10) }),
+      debt("Dimas", { kind: "receivable", due_on: addDays(today, -4) }),
+      debt("Koperasi", { due_on: addDays(today, 5), amount: 5_000_000 }),
+    ],
+    [
+      {
+        id: "1",
+        debt_id: "Budi",
+        amount: 1_000_000,
+        paid_on: today,
+        note: null,
+      },
+      {
+        id: "2",
+        debt_id: "Koperasi",
+        amount: 2_000_000,
+        paid_on: today,
+        note: null,
+      },
+    ],
+  );
+  assert.equal(read, today);
+  assert.deepEqual(
+    debts.map(({ person, status, paid, left }) => [person, status, paid, left]),
+    [
+      ["Dimas", "late", 0, 1_000_000],
+      ["Koperasi", "soon", 2_000_000, 3_000_000],
+      ["Andi", "open", 0, 1_000_000],
+      ["Budi", "paid", 1_000_000, 0],
+    ],
+  );
+  assert.equal(summary.payable, 4_000_000);
+  assert.equal(summary.receivable, 1_000_000);
+  assert.equal(summary.net, -3_000_000);
+});
+
+test("says when the debts cannot be read", async () => {
+  await assert.rejects(readDebts(null), /tidak terbaca/);
+});

@@ -384,10 +384,10 @@ function Welcome({
             Ada yang bisa saya bantu hari ini?
           </p>
           <p className="mx-auto mt-2 max-w-prose text-muted-foreground">
-            AI bisa membaca keuangan, anggaran, tagihan, jadwal, proyek,
-            catatan, dan aset Anda, serta menyiapkan transaksi, meeting, dan
-            catatan baru untuk Anda simpan. Data yang dibaca dikirim ke server
-            AI di Pengaturan.
+            AI bisa membaca keuangan, anggaran, tagihan, utang piutang, jadwal,
+            proyek, catatan, dan aset Anda, serta menyiapkan transaksi, meeting,
+            dan catatan baru untuk Anda simpan. Data yang dibaca dikirim ke
+            server AI di Pengaturan.
           </p>
         </div>
         <ul className="grid w-full gap-4 @xl:grid-cols-3">
