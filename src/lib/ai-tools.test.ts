@@ -477,15 +477,20 @@ test("says when the bills cannot be read", async () => {
 /** What readDebts gives the AI. */
 async function readDebts(debts: object[] | null, payments: object[] = []) {
   const { readDebts } = createTools({
-    from: (table: string) => ({
+    from: () => ({
       select: () => ({
-        order: async () =>
-          table === "debts"
-            ? {
-                data: debts,
-                error: debts ? null : { message: "tidak terbaca" },
-              }
-            : { data: payments, error: null },
+        order: () => ({
+          order: async () => ({
+            data: debts?.map((debt) => ({
+              ...debt,
+              debt_payments: payments.filter(
+                (row) =>
+                  "debt_id" in row && row.debt_id === ("id" in debt && debt.id),
+              ),
+            })),
+            error: debts ? null : { message: "tidak terbaca" },
+          }),
+        }),
       }),
     }),
   } as never);

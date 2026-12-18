@@ -35,9 +35,18 @@ const payment = (
   note: null,
 });
 
+/** The debts as the pages read them, each with its own payments embedded. */
+const balance = (debts: Debt[], payments: DebtPayment[]) =>
+  withBalance(
+    debts.map((debt) => ({
+      ...debt,
+      debt_payments: payments.filter((row) => row.debt_id === debt.id),
+    })),
+  );
+
 /** One debt with what is left of it. */
 const open = (changes: Partial<Debt> = {}, paid = 0) =>
-  withBalance(
+  balance(
     [debt("a", changes)],
     paid ? [payment("a", paid, "2026-12-10")] : [],
   )[0];
@@ -45,7 +54,7 @@ const open = (changes: Partial<Debt> = {}, paid = 0) =>
 const today = "2027-01-20";
 
 test("a balance adds up each debt's own payments, newest first", () => {
-  const [first, second] = withBalance(
+  const [first, second] = balance(
     [debt("a"), debt("b", { amount: 500_000 })],
     [
       payment("a", 200_000, "2026-12-05"),
@@ -64,7 +73,7 @@ test("a balance adds up each debt's own payments, newest first", () => {
 });
 
 test("a debt without payments has paid nothing", () => {
-  const [row] = withBalance([debt("a")], []);
+  const [row] = balance([debt("a")], []);
   assert.equal(row.paid, 0);
   assert.equal(row.left, 1_000_000);
   assert.deepEqual(row.payments, []);
@@ -106,7 +115,7 @@ test("the due label says paid, how late, how soon, or when", () => {
 });
 
 test("the summary adds what is left of unpaid debts, per kind", () => {
-  const debts = withBalance(
+  const debts = balance(
     [
       debt("a", { amount: 5_000_000, due_on: "2027-01-25" }),
       debt("b", { amount: 200_000 }),
@@ -148,7 +157,7 @@ test("no debts sum to 0", () => {
 });
 
 test("unpaid debts go by due date, those without one last, then by start", () => {
-  const rows = withBalance(
+  const rows = balance(
     [
       debt("none, started late", { started_on: "2026-12-05" }),
       debt("later", { due_on: "2027-02-01" }),
@@ -171,7 +180,7 @@ test("unpaid debts go by due date, those without one last, then by start", () =>
 });
 
 test("paid debts go by their last payment, newest first", () => {
-  const rows = withBalance(
+  const rows = balance(
     [debt("old"), debt("new"), debt("middle")],
     [
       payment("old", 1_000_000, "2026-12-10"),

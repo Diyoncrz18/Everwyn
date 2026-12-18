@@ -373,20 +373,19 @@ export const createTools = (supabase: SupabaseClient<Database>) => ({
     inputSchema: z.object({}),
     async execute() {
       const today = toDateString(new Date());
-      const [debts, payments] = await Promise.all([
-        supabase
-          .from("debts")
-          .select("id, kind, person, amount, started_on, due_on, notes")
-          .order("person"),
-        supabase
-          .from("debt_payments")
-          .select("id, debt_id, amount, paid_on, note")
-          .order("created_at", { ascending: false }),
-      ]);
-      const error = debts.error ?? payments.error;
+      const { data, error } = await supabase
+        .from("debts")
+        .select(
+          "id, kind, person, amount, started_on, due_on, notes, debt_payments(id, debt_id, amount, paid_on, note)",
+        )
+        .order("person")
+        .order("created_at", {
+          referencedTable: "debt_payments",
+          ascending: false,
+        });
       if (error) throw new Error(error.message);
 
-      const rows = withBalance(debts.data ?? [], payments.data ?? []);
+      const rows = withBalance(data ?? []);
       return {
         today,
         summary: debtSummary(rows, today),
