@@ -5,6 +5,7 @@ import {
   FolderKanban,
   Gem,
   NotebookPen,
+  Receipt,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -24,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { nameCard, type CardOutput, type PreparedCard } from "@/lib/ai";
 import { ASSET_STATUS, worthOf } from "@/lib/assets";
 import type { AiMessage } from "@/lib/ai-server";
+import { dueLabel } from "@/lib/bills";
 import { BUDGET_STATUS } from "@/lib/budgets";
 import { formatDay, formatRupiah, formatTimes } from "@/lib/format";
 import { NO_BOX } from "@/lib/notes";
@@ -38,6 +40,7 @@ const TASKS: Record<string, string> = {
   "tool-readProjects": "Membaca proyek",
   "tool-readAssets": "Membaca aset",
   "tool-readBudgets": "Membaca anggaran",
+  "tool-readBills": "Membaca tagihan",
   "tool-searchNotes": "Membaca catatan",
   "tool-addTransaction": "Menyiapkan transaksi",
   "tool-addMeeting": "Menyiapkan meeting",
@@ -235,6 +238,34 @@ export function AiResult({
               key: id,
               label: category,
               detail: `${BUDGET_STATUS[status].label}, ${left < 0 ? `lewat ${formatRupiah(-left)}` : `sisa ${formatRupiah(left)}`}`,
+            }))}
+          />
+        </Result>
+      );
+    }
+    case "tool-readBills": {
+      const { today, summary, bills } = part.output;
+      return (
+        <Result icon={Receipt} title="Tagihan" href="/tagihan">
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3">
+            {[
+              { label: "Belum dibayar bulan ini", value: summary.unpaid },
+              { label: "Sudah dibayar bulan ini", value: summary.paid },
+            ].map(({ label, value }) => (
+              <div key={label}>
+                <dt className="text-xs text-muted-foreground">{label}</dt>
+                <dd className="text-base font-semibold">
+                  {formatRupiah(value)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <Rows
+            empty="Belum ada tagihan."
+            rows={bills.map((bill) => ({
+              key: bill.id,
+              label: bill.name,
+              detail: `${formatRupiah(bill.amount)}, ${dueLabel(bill, today)}`,
             }))}
           />
         </Result>

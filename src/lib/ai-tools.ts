@@ -3,11 +3,12 @@ import { tool } from "ai";
 import { z } from "zod";
 
 import { ASSET_STATUS, summarize } from "./assets.ts";
+import { billStatus, billSummary, repeatLabel } from "./bills.ts";
 import { budgetUsage } from "./budgets.ts";
 import { parseDate } from "./calendar.ts";
 import { parseMonth } from "./cashflow.ts";
 import type { Database } from "./database.types.ts";
-import { addDays, daysIn } from "./dates.ts";
+import { addDays, addMonths, daysIn } from "./dates.ts";
 import { midnight, toDateString, toLocal } from "./format.ts";
 import { matches, parseTags } from "./notes.ts";
 import { isLate } from "./project-status.ts";
@@ -313,6 +314,48 @@ export const createTools = (supabase: SupabaseClient<Database>) => ({
       return {
         month,
         ...budgetUsage(budgets.data ?? [], spending.data ?? []),
+      };
+    },
+  }),
+
+  readBills: tool({
+    description:
+      "Membaca semua tagihan rutin dan langganan pengguna. Tiap tagihan berulang bulanan (monthly) atau tahunan (yearly); next_due_on adalah jatuh tempo berikutnya dan due_day tanggalnya. status: late terlambat (jatuh tempo sebelum today), soon dalam 7 hari, later lebih dari 7 hari lagi, stopped dihentikan. Tagihan aktif didahulukan, urut jatuh tempo. summary untuk bulan ini: unpaid dan unpaidCount (tagihan aktif yang jatuh tempo sampai akhir bulan, termasuk yang terlambat), lateCount, paid dan paidCount (pembayaran tagihan bulan ini), perMonth (biaya rutin per bulan, tagihan tahunan dibagi 12), activeCount. Nilainya rupiah.",
+    inputSchema: z.object({}),
+    async execute() {
+      const today = toDateString(new Date());
+      const month = today.slice(0, 7);
+      const [bills, payments] = await Promise.all([
+        supabase
+          .from("bills")
+          .select(
+            "id, name, amount, category, repeat, due_day, next_due_on, active, notes",
+          )
+          .order("next_due_on"),
+        supabase
+          .from("transactions")
+          .select("amount")
+          .not("bill_id", "is", null)
+          .gte("occurred_on", `${month}-01`)
+          .lt("occurred_on", `${addMonths(month, 1)}-01`),
+      ]);
+      const error = bills.error ?? payments.error;
+      if (error) throw new Error(error.message);
+
+      const rows = bills.data ?? [];
+      return {
+        today,
+        summary: billSummary(rows, payments.data ?? [], today),
+        // The card only shows the first few, so active bills go first.
+        bills: [true, false].flatMap((active) =>
+          rows
+            .filter((bill) => bill.active === active)
+            .map((bill) => ({
+              ...bill,
+              status: billStatus(bill, today),
+              repeat_label: repeatLabel(bill),
+            })),
+        ),
       };
     },
   }),

@@ -5,7 +5,7 @@ import { asSchema } from "ai";
 import type { z } from "zod";
 
 import { createTools, newMeeting, newTransaction, period } from "./ai-tools.ts";
-import { addDays } from "./dates.ts";
+import { addDays, addMonths } from "./dates.ts";
 import { toDateString } from "./format.ts";
 
 const accepts = (from: string, to: string) =>
@@ -378,4 +378,98 @@ test("lets the AI leave out the month or send null for it", () => {
   const schema = createTools({} as never).readBudgets.inputSchema as z.ZodType;
   for (const input of [{}, { month: null }, { month: "2026-02" }])
     assert.equal(schema.safeParse(input).success, true, JSON.stringify(input));
+});
+
+/** What readBills gives the AI, and the dates it asked payments for. */
+async function readBills(bills: object[] | null, payments: object[] = []) {
+  const asked: unknown[] = [];
+  const { readBills } = createTools({
+    from: (table: string) =>
+      table === "bills"
+        ? {
+            select: () => ({
+              order: async () => ({
+                data: bills,
+                error: bills ? null : { message: "tidak terbaca" },
+              }),
+            }),
+          }
+        : {
+            select: () => ({
+              not: (column: string) => ({
+                gte: (_: string, from: string) => ({
+                  lt: async (__: string, to: string) => {
+                    asked.push({ table, column, from, to });
+                    return { data: payments, error: null };
+                  },
+                }),
+              }),
+            }),
+          },
+  } as never);
+  const result = (await readBills.execute!(
+    {},
+    { toolCallId: "1", messages: [], context: {} },
+  )) as {
+    today: string;
+    bills: { name: string; status: string; repeat_label: string }[];
+    summary: { unpaid: number; paid: number; lateCount: number };
+  };
+  return { ...result, asked };
+}
+
+const bill = (name: string, next_due_on: string, fields: object = {}) => ({
+  id: name,
+  name,
+  amount: 100_000,
+  category: "Tagihan",
+  repeat: "monthly",
+  due_day: Number(next_due_on.slice(8)),
+  next_due_on,
+  active: true,
+  notes: null,
+  ...fields,
+});
+
+test("reads the bills, active ones first by due date, with their status", async () => {
+  const {
+    today: read,
+    bills,
+    summary,
+    asked,
+  } = await readBills(
+    [
+      bill("Gym", addDays(today, -40), { active: false }),
+      bill("Internet", addDays(today, -2)),
+      bill("Listrik", addDays(today, 3)),
+      bill("Domain", addDays(today, 60), { repeat: "yearly" }),
+    ],
+    [{ amount: 55_000 }],
+  );
+  assert.equal(read, today);
+  assert.deepEqual(
+    bills.map(({ name, status }) => [name, status]),
+    [
+      ["Internet", "late"],
+      ["Listrik", "soon"],
+      ["Domain", "later"],
+      ["Gym", "stopped"],
+    ],
+  );
+  assert.match(bills[2].repeat_label, /^Tahunan, tiap /);
+  assert.equal(summary.paid, 55_000);
+  assert.equal(summary.lateCount, 1);
+  const month = today.slice(0, 7);
+  assert.deepEqual(asked, [
+    {
+      table: "transactions",
+      column: "bill_id",
+      from: `${month}-01`,
+      to: `${addMonths(month, 1)}-01`,
+    },
+  ]);
+});
+
+test("says when the bills cannot be read", async () => {
+  await assert.rejects(readBills(null), /tidak terbaca/);
 });
