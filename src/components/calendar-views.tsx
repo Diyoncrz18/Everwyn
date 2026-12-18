@@ -1,3 +1,4 @@
+import { Receipt } from "lucide-react";
 import Link from "next/link";
 
 import {
@@ -6,8 +7,9 @@ import {
   type Meeting,
   type ProjectOption,
 } from "@/components/forms";
+import type { Bill } from "@/lib/bills";
 import { layoutDay } from "@/lib/calendar";
-import { formatDay, formatTimes } from "@/lib/format";
+import { formatDay, formatRupiah, formatTimes } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type ViewProps = {
@@ -18,6 +20,9 @@ type ViewProps = {
   today: string;
   dayUrl: (day: string) => string;
 };
+
+/** An active bill's next due date, shown in the month and agenda views. */
+export type DueBill = Pick<Bill, "id" | "name" | "amount" | "next_due_on">;
 
 const CHIP =
   "overflow-hidden rounded-sm border-l-2 border-foreground bg-muted px-1.5 text-left text-xs outline-none hover:bg-foreground/15 focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -36,7 +41,8 @@ export function MonthView({
   today,
   dayUrl,
   month,
-}: ViewProps & { month: string }) {
+  bills,
+}: ViewProps & { month: string; bills: DueBill[] }) {
   return (
     <div className="grid grid-cols-7">
       {days.slice(0, 7).map((day) => (
@@ -48,7 +54,9 @@ export function MonthView({
         </div>
       ))}
       {days.map((day, index) => {
-        const items = meetings.filter(({ date }) => date === day);
+        const dayMeetings = meetings.filter(({ date }) => date === day);
+        const dayBills = bills.filter((bill) => bill.next_due_on === day);
+        const items = [...dayMeetings, ...dayBills];
         // One extra row fits when it replaces the "lagi" link.
         const shown =
           items.length > MAX_CHIPS ? items.slice(0, MAX_CHIPS - 1) : items;
@@ -64,7 +72,7 @@ export function MonthView({
           >
             <Link
               href={dayUrl(day)}
-              aria-label={`${formatDay(day, { dateStyle: "long" })}, ${items.length} meeting`}
+              aria-label={`${formatDay(day, { dateStyle: "long" })}, ${dayMeetings.length} meeting, ${dayBills.length} tagihan`}
               aria-current={day === today ? "date" : undefined}
               className={cn(
                 "grid size-7 place-items-center self-end rounded-md text-sm after:absolute after:inset-0 hover:bg-muted sm:after:hidden",
@@ -83,25 +91,29 @@ export function MonthView({
               </span>
             )}
             <div className="hidden gap-1 sm:grid">
-              {shown.map((meeting) => (
-                <MeetingDialog
-                  key={meeting.id}
-                  meeting={meeting}
-                  categories={categories}
-                  projects={projects}
-                  trigger={
-                    <button
-                      style={{ borderColor: meeting.category?.color }}
-                      className={cn(CHIP, "truncate py-0.5")}
-                    >
-                      <span className="text-muted-foreground">
-                        {meeting.start.replace(":", ".")}
-                      </span>{" "}
-                      {meeting.title}
-                    </button>
-                  }
-                />
-              ))}
+              {shown.map((item) =>
+                "next_due_on" in item ? (
+                  <BillChip key={item.id} bill={item} />
+                ) : (
+                  <MeetingDialog
+                    key={item.id}
+                    meeting={item}
+                    categories={categories}
+                    projects={projects}
+                    trigger={
+                      <button
+                        style={{ borderColor: item.category?.color }}
+                        className={cn(CHIP, "truncate py-0.5")}
+                      >
+                        <span className="text-muted-foreground">
+                          {item.start.replace(":", ".")}
+                        </span>{" "}
+                        {item.title}
+                      </button>
+                    }
+                  />
+                ),
+              )}
               {items.length > shown.length && (
                 <Link
                   href={dayUrl(day)}
@@ -115,6 +127,23 @@ export function MonthView({
         );
       })}
     </div>
+  );
+}
+
+/** Dashed, so a due date does not read as a meeting. */
+function BillChip({ bill }: { bill: DueBill }) {
+  return (
+    <Link
+      href="/tagihan"
+      title={`Tagihan ${bill.name}, ${formatRupiah(bill.amount)}`}
+      className={cn(
+        CHIP,
+        "flex items-center gap-1 border border-dashed border-foreground/50 py-0.5",
+      )}
+    >
+      <Receipt aria-hidden className="size-3 shrink-0" />
+      <span className="truncate">Tagihan {bill.name}</span>
+    </Link>
   );
 }
 
@@ -237,24 +266,26 @@ export function AgendaView({
   projects,
   today,
   dayUrl,
-}: ViewProps) {
+  bills,
+}: ViewProps & { bills: DueBill[] }) {
   const busy = days
     .map((day) => ({
       day,
       items: meetings.filter(({ date }) => date === day),
+      due: bills.filter((bill) => bill.next_due_on === day),
     }))
-    .filter(({ items }) => items.length > 0);
+    .filter(({ items, due }) => items.length + due.length > 0);
   if (busy.length === 0) {
     return (
       <p className="grid min-h-40 place-items-center p-4 text-center text-muted-foreground">
-        Tidak ada meeting di bulan ini.
+        Tidak ada meeting atau tagihan di bulan ini.
       </p>
     );
   }
 
   return (
     <ul className="divide-y">
-      {busy.map(({ day, items }) => (
+      {busy.map(({ day, items, due }) => (
         <li key={day} className="flex gap-4 p-4">
           <Link
             href={dayUrl(day)}
@@ -272,7 +303,7 @@ export function AgendaView({
               {Number(day.slice(8))}
             </span>
           </Link>
-          <ul className="grid min-w-0 flex-1 content-center gap-1">
+          <ul className="grid min-w-0 flex-1 grid-cols-1 content-center gap-1">
             {items.map((meeting) => (
               <li key={meeting.id}>
                 <MeetingDialog
@@ -298,6 +329,28 @@ export function AgendaView({
                     </button>
                   }
                 />
+              </li>
+            ))}
+            {due.map((bill) => (
+              <li key={bill.id}>
+                <Link
+                  href="/tagihan"
+                  className="flex w-full flex-wrap items-baseline gap-x-4 rounded-md px-2 py-1.5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  <Receipt
+                    aria-hidden
+                    className="size-3.5 shrink-0 self-center text-muted-foreground"
+                  />
+                  <span className="w-24 shrink-0 text-muted-foreground">
+                    Tagihan
+                  </span>
+                  <span className="min-w-0 truncate font-medium">
+                    {bill.name}
+                  </span>
+                  <span className="text-muted-foreground tabular-nums">
+                    {formatRupiah(bill.amount)}
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>
