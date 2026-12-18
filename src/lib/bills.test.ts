@@ -5,6 +5,8 @@ import {
   type Bill,
   billStatus,
   billSummary,
+  dueDayFor,
+  dueLabel,
   isDate,
   repeatLabel,
 } from "./bills.ts";
@@ -104,6 +106,26 @@ test("no bills and no payments sum to 0", () => {
     perMonth: 0,
     activeCount: 0,
   });
+});
+
+test("the due label says how late, how soon, or when", () => {
+  assert.equal(dueLabel(bill("2027-01-18"), today), "Terlambat 2 hari");
+  assert.equal(dueLabel(bill("2027-01-20"), today), "Hari ini");
+  assert.equal(dueLabel(bill("2027-01-21"), today), "Besok");
+  assert.equal(dueLabel(bill("2027-01-23"), today), "Dalam 3 hari");
+  assert.equal(dueLabel(bill("2027-03-12"), today), "Terjadwal, 12 Mar");
+  assert.equal(dueLabel(bill("2028-03-12"), today), "Terjadwal, 12 Mar 2028");
+  assert.equal(
+    dueLabel(bill("2027-01-18", { active: false }), today),
+    "Berhenti",
+  );
+});
+
+test("a bill keeps its day when saved with the same date", () => {
+  const shown = { next_due_on: "2027-02-28", due_day: 31 };
+  assert.equal(dueDayFor("2027-02-28", shown), 31);
+  assert.equal(dueDayFor("2027-02-27", shown), 27);
+  assert.equal(dueDayFor("2027-03-05"), 5);
 });
 
 test("a date is a real YYYY-MM-DD day", () => {
