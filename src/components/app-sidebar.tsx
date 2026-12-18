@@ -8,7 +8,6 @@ import {
   FolderKanban,
   Gem,
   HandCoins,
-  Landmark,
   LayoutDashboard,
   NotebookPen,
   PiggyBank,
@@ -46,7 +45,6 @@ const GROUPS = [
     label: "Finansial",
     items: [
       { title: "Keuangan", href: "/keuangan", icon: Wallet },
-      { title: "Rekening", href: "/rekening", icon: Landmark },
       { title: "Anggaran", href: "/anggaran", icon: ChartPie },
       { title: "Tagihan", href: "/tagihan", icon: Receipt },
       { title: "Utang piutang", href: "/utang-piutang", icon: HandCoins },
