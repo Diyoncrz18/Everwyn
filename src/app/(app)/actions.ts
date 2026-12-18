@@ -15,6 +15,7 @@ import {
 import { ASSET_CATEGORIES, ASSET_STATUS, parsePrice } from "@/lib/assets";
 import { BILL_REPEAT, dueDayFor, isDate } from "@/lib/bills";
 import { categoryKey, parseAmount } from "@/lib/budgets";
+import { DEBT_KIND } from "@/lib/debts";
 import { TIME_ZONE, toDateString } from "@/lib/format";
 import { parseRepo } from "@/lib/github";
 import { parseTags } from "@/lib/notes";
@@ -406,6 +407,96 @@ export async function payBill(form: FormData): Promise<SaveResult> {
   });
   if (error?.code === "P0001") return "Tagihan ini sudah dihentikan.";
   if (error?.code === "P0002") return "Tagihan tidak ditemukan.";
+  return finish(error);
+}
+
+/** The debt triggers already explain their refusals in Indonesian. */
+const finishDebt = (error: { code: string; message: string } | null) =>
+  error?.code === "P0001" ? error.message : finish(error);
+
+export async function saveDebt(form: FormData): Promise<SaveResult> {
+  const kind = text(form, "kind");
+  const person = text(form, "person");
+  const amount = parseAmount(text(form, "amount"));
+  const started_on = text(form, "started_on");
+  const due_on = text(form, "due_on");
+  const notes = text(form, "notes");
+  if (!Object.hasOwn(DEBT_KIND, kind)) return "Pilih jenis dari daftar.";
+  if (!person) return "Nama orang wajib diisi.";
+  if (person.length > 80) return "Nama paling panjang 80 karakter.";
+  if (amount === null) return AMOUNT_HINT;
+  if (!isDate(started_on)) return "Isi tanggal pinjam dengan tanggal yang ada.";
+  if (started_on > toDateString(new Date()))
+    return "Tanggal pinjam tidak boleh setelah hari ini.";
+  if (due_on && !isDate(due_on))
+    return "Isi jatuh tempo dengan tanggal yang ada, atau kosongkan.";
+  if (due_on && due_on < started_on)
+    return "Jatuh tempo tidak boleh sebelum tanggal pinjam.";
+  if (notes.length > 500) return "Catatan paling panjang 500 karakter.";
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("debts").upsert({
+    id: rowId(form),
+    kind,
+    person,
+    amount,
+    started_on,
+    due_on: due_on || null,
+    notes: notes || null,
+    updated_at: new Date().toISOString(),
+  });
+  return finishDebt(error);
+}
+
+/** Its payments go with it. */
+export async function deleteDebt(form: FormData): Promise<SaveResult> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("debts")
+    .delete()
+    .eq("id", text(form, "id"));
+  return finish(error);
+}
+
+/** Never recorded in Keuangan: lending or paying back is not income or spending. */
+export async function addDebtPayment(form: FormData): Promise<SaveResult> {
+  const debt_id = text(form, "debt_id");
+  const amount = parseAmount(text(form, "amount"));
+  const paid_on = text(form, "paid_on");
+  const note = text(form, "note");
+  if (amount === null) return AMOUNT_HINT;
+  if (!isDate(paid_on)) return "Isi tanggal bayar dengan tanggal yang ada.";
+  if (paid_on > toDateString(new Date()))
+    return "Tanggal bayar tidak boleh setelah hari ini.";
+  if (note.length > 200) return "Catatan paling panjang 200 karakter.";
+
+  const supabase = await createClient();
+  const [{ data: debt }, { data: payments }] = await Promise.all([
+    supabase.from("debts").select("amount").eq("id", debt_id).maybeSingle(),
+    supabase.from("debt_payments").select("amount").eq("debt_id", debt_id),
+  ]);
+  if (!debt) return "Catatan ini sudah dihapus. Muat ulang halaman.";
+  // A second click or another tab would otherwise record the same payment twice.
+  const left = (payments ?? []).reduce(
+    (rest, payment) => rest - payment.amount,
+    debt.amount,
+  );
+  if (left !== Number(text(form, "left")))
+    return "Sisa sudah berubah. Muat ulang halaman.";
+
+  const { error } = await supabase
+    .from("debt_payments")
+    .insert({ debt_id, amount, paid_on, note: note || null });
+  return finishDebt(error);
+}
+
+/** A wrong payment is deleted and entered again, never edited. */
+export async function deleteDebtPayment(form: FormData): Promise<SaveResult> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("debt_payments")
+    .delete()
+    .eq("id", text(form, "id"));
   return finish(error);
 }
 
