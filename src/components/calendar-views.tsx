@@ -1,4 +1,4 @@
-import { Receipt } from "lucide-react";
+import { HandCoins, Receipt } from "lucide-react";
 import Link from "next/link";
 
 import {
@@ -7,8 +7,8 @@ import {
   type Meeting,
   type ProjectOption,
 } from "@/components/forms";
-import type { Bill } from "@/lib/bills";
 import { layoutDay } from "@/lib/calendar";
+import { DEBT_KIND } from "@/lib/debts";
 import { formatDay, formatRupiah, formatTimes } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -21,8 +21,30 @@ type ViewProps = {
   dayUrl: (day: string) => string;
 };
 
-/** An active bill's next due date, shown in the month and agenda views. */
-export type DueBill = Pick<Bill, "id" | "name" | "amount" | "next_due_on">;
+/**
+ * A due date shown in the month and agenda views: an active bill's next one,
+ * with its amount, or an unpaid debt's, with what is left of it.
+ */
+export type DueItem = {
+  id: string;
+  kind: "bill" | "payable" | "receivable";
+  name: string;
+  amount: number;
+  date: string;
+};
+
+/** "Tagihan", "Utang ke" or "Piutang dari", and where the item is managed. */
+const dueLink = ({ kind }: DueItem) =>
+  kind === "bill"
+    ? { label: "Tagihan", href: "/tagihan", Icon: Receipt }
+    : {
+        label: DEBT_KIND[kind].prefix,
+        href: `/utang-piutang?tab=${DEBT_KIND[kind].tab}`,
+        Icon: HandCoins,
+      };
+
+const dueAmount = (item: DueItem) =>
+  `${item.kind === "bill" ? "" : "Sisa "}${formatRupiah(item.amount)}`;
 
 const CHIP =
   "overflow-hidden rounded-sm border-l-2 border-foreground bg-muted px-1.5 text-left text-xs outline-none hover:bg-foreground/15 focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -41,8 +63,8 @@ export function MonthView({
   today,
   dayUrl,
   month,
-  bills,
-}: ViewProps & { month: string; bills: DueBill[] }) {
+  due,
+}: ViewProps & { month: string; due: DueItem[] }) {
   return (
     <div className="grid grid-cols-7">
       {days.slice(0, 7).map((day) => (
@@ -55,8 +77,14 @@ export function MonthView({
       ))}
       {days.map((day, index) => {
         const dayMeetings = meetings.filter(({ date }) => date === day);
-        const dayBills = bills.filter((bill) => bill.next_due_on === day);
-        const items = [...dayMeetings, ...dayBills];
+        const dayDue = due.filter((item) => item.date === day);
+        const bills = dayDue.filter((item) => item.kind === "bill").length;
+        const counts = [
+          [dayMeetings.length, "meeting"],
+          [bills, "tagihan"],
+          [dayDue.length - bills, "utang piutang"],
+        ] as const;
+        const items = [...dayMeetings, ...dayDue];
         // One extra row fits when it replaces the "lagi" link.
         const shown =
           items.length > MAX_CHIPS ? items.slice(0, MAX_CHIPS - 1) : items;
@@ -72,7 +100,10 @@ export function MonthView({
           >
             <Link
               href={dayUrl(day)}
-              aria-label={`${formatDay(day, { dateStyle: "long" })}, ${dayMeetings.length} meeting, ${dayBills.length} tagihan`}
+              aria-label={[
+                formatDay(day, { dateStyle: "long" }),
+                ...counts.flatMap(([n, what]) => (n ? `${n} ${what}` : [])),
+              ].join(", ")}
               aria-current={day === today ? "date" : undefined}
               className={cn(
                 "grid size-7 place-items-center self-end rounded-md text-sm after:absolute after:inset-0 hover:bg-muted sm:after:hidden",
@@ -92,8 +123,8 @@ export function MonthView({
             )}
             <div className="hidden gap-1 sm:grid">
               {shown.map((item) =>
-                "next_due_on" in item ? (
-                  <BillChip key={item.id} bill={item} />
+                "kind" in item ? (
+                  <DueChip key={item.id} item={item} />
                 ) : (
                   <MeetingDialog
                     key={item.id}
@@ -131,18 +162,21 @@ export function MonthView({
 }
 
 /** Dashed, so a due date does not read as a meeting. */
-function BillChip({ bill }: { bill: DueBill }) {
+function DueChip({ item }: { item: DueItem }) {
+  const { label, href, Icon } = dueLink(item);
   return (
     <Link
-      href="/tagihan"
-      title={`Tagihan ${bill.name}, ${formatRupiah(bill.amount)}`}
+      href={href}
+      title={`${label} ${item.name}, ${item.kind === "bill" ? "" : "sisa "}${formatRupiah(item.amount)}`}
       className={cn(
         CHIP,
         "flex items-center gap-1 border border-dashed border-foreground/50 py-0.5",
       )}
     >
-      <Receipt aria-hidden className="size-3 shrink-0" />
-      <span className="truncate">Tagihan {bill.name}</span>
+      <Icon aria-hidden className="size-3 shrink-0" />
+      <span className="truncate">
+        {label} {item.name}
+      </span>
     </Link>
   );
 }
@@ -266,26 +300,26 @@ export function AgendaView({
   projects,
   today,
   dayUrl,
-  bills,
-}: ViewProps & { bills: DueBill[] }) {
+  due,
+}: ViewProps & { due: DueItem[] }) {
   const busy = days
     .map((day) => ({
       day,
       items: meetings.filter(({ date }) => date === day),
-      due: bills.filter((bill) => bill.next_due_on === day),
+      dayDue: due.filter((item) => item.date === day),
     }))
-    .filter(({ items, due }) => items.length + due.length > 0);
+    .filter(({ items, dayDue }) => items.length + dayDue.length > 0);
   if (busy.length === 0) {
     return (
       <p className="grid min-h-40 place-items-center p-4 text-center text-muted-foreground">
-        Tidak ada meeting atau tagihan di bulan ini.
+        Tidak ada meeting, tagihan, atau utang piutang di bulan ini.
       </p>
     );
   }
 
   return (
     <ul className="divide-y">
-      {busy.map(({ day, items, due }) => (
+      {busy.map(({ day, items, dayDue }) => (
         <li key={day} className="flex gap-4 p-4">
           <Link
             href={dayUrl(day)}
@@ -331,31 +365,34 @@ export function AgendaView({
                 />
               </li>
             ))}
-            {due.map((bill) => (
-              <li key={bill.id}>
-                <Link
-                  href="/tagihan"
-                  className="flex w-full flex-wrap items-baseline gap-x-4 rounded-md px-2 py-1.5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-                >
-                  <Receipt
-                    aria-hidden
-                    className="size-3.5 shrink-0 self-center text-muted-foreground"
-                  />
-                  <span className="w-24 shrink-0 text-muted-foreground">
-                    Tagihan
-                  </span>
-                  <span className="min-w-0 truncate font-medium">
-                    {bill.name}
-                  </span>
-                  <span className="text-muted-foreground tabular-nums">
-                    {formatRupiah(bill.amount)}
-                  </span>
-                </Link>
+            {dayDue.map((item) => (
+              <li key={item.id}>
+                <DueRow item={item} />
               </li>
             ))}
           </ul>
         </li>
       ))}
     </ul>
+  );
+}
+
+function DueRow({ item }: { item: DueItem }) {
+  const { label, href, Icon } = dueLink(item);
+  return (
+    <Link
+      href={href}
+      className="flex w-full flex-wrap items-baseline gap-x-4 rounded-md px-2 py-1.5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      <Icon
+        aria-hidden
+        className="size-3.5 shrink-0 self-center text-muted-foreground"
+      />
+      <span className="w-24 shrink-0 text-muted-foreground">{label}</span>
+      <span className="min-w-0 truncate font-medium">{item.name}</span>
+      <span className="text-muted-foreground tabular-nums">
+        {dueAmount(item)}
+      </span>
+    </Link>
   );
 }

@@ -4,7 +4,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { AgendaView, MonthView, TimeView } from "@/components/calendar-views";
+import {
+  AgendaView,
+  MonthView,
+  TimeView,
+  type DueItem,
+} from "@/components/calendar-views";
 import { CARD } from "@/components/dashboard-card";
 import {
   AddCategory,
@@ -60,36 +65,48 @@ async function Schedule({
   const date = parseDate(tanggal, today);
   // Every view shows part of this month's whole weeks, as does the mini calendar.
   const grid = monthGrid(date);
-  const [visible, next, saved, projectRows, due] = await Promise.all([
-    supabase
-      .from("meetings")
-      .select(MEETING_COLUMNS)
-      .gte("starts_at", midnight(grid[0]))
-      .lt("starts_at", midnight(addDays(grid[grid.length - 1], 1)))
-      .order("starts_at"),
-    supabase
-      .from("meetings")
-      .select(MEETING_COLUMNS)
-      .gte("ends_at", now.toISOString())
-      .order("starts_at")
-      .limit(5),
-    supabase.from("meeting_categories").select("id, name, color").order("name"),
-    supabase.from("projects").select("id, name").order("name"),
-    supabase
-      .from("bills")
-      .select("id, name, amount, next_due_on")
-      .eq("active", true)
-      .gte("next_due_on", grid[0])
-      .lte("next_due_on", grid[grid.length - 1])
-      .order("next_due_on")
-      .order("name"),
-  ]);
+  const [visible, next, saved, projectRows, billRows, debtRows] =
+    await Promise.all([
+      supabase
+        .from("meetings")
+        .select(MEETING_COLUMNS)
+        .gte("starts_at", midnight(grid[0]))
+        .lt("starts_at", midnight(addDays(grid[grid.length - 1], 1)))
+        .order("starts_at"),
+      supabase
+        .from("meetings")
+        .select(MEETING_COLUMNS)
+        .gte("ends_at", now.toISOString())
+        .order("starts_at")
+        .limit(5),
+      supabase
+        .from("meeting_categories")
+        .select("id, name, color")
+        .order("name"),
+      supabase.from("projects").select("id, name").order("name"),
+      supabase
+        .from("bills")
+        .select("id, name, amount, next_due_on")
+        .eq("active", true)
+        .gte("next_due_on", grid[0])
+        .lte("next_due_on", grid[grid.length - 1])
+        .order("next_due_on")
+        .order("name"),
+      supabase
+        .from("debts")
+        .select("id, kind, person, amount, due_on, debt_payments(amount)")
+        .gte("due_on", grid[0])
+        .lte("due_on", grid[grid.length - 1])
+        .order("due_on")
+        .order("person"),
+    ]);
   const error =
     visible.error ??
     next.error ??
     saved.error ??
     projectRows.error ??
-    due.error;
+    billRows.error ??
+    debtRows.error;
   if (error) throw new Error(`Gagal memuat jadwal: ${error.message}`);
 
   const categories = saved.data ?? [];
@@ -98,8 +115,31 @@ async function Schedule({
   const meetings = (visible.data ?? [])
     .filter((row) => !selected || row.category_id === selected)
     .map((row) => toMeeting(row, categories));
-  // Bills have no meeting category, so a category filter hides them.
-  const bills = selected ? [] : (due.data ?? []);
+  // Bills and debts have no meeting category, so a category filter hides them.
+  const due: DueItem[] = selected
+    ? []
+    : [
+        ...(billRows.data ?? []).map((bill) => ({
+          id: bill.id,
+          kind: "bill" as const,
+          name: bill.name,
+          amount: bill.amount,
+          date: bill.next_due_on,
+        })),
+        ...(debtRows.data ?? [])
+          .map(({ debt_payments, ...debt }) => ({
+            id: debt.id,
+            // The database allows only these two.
+            kind: debt.kind as "payable" | "receivable",
+            name: debt.person,
+            amount: debt_payments.reduce(
+              (left, payment) => left - payment.amount,
+              debt.amount,
+            ),
+            date: debt.due_on!,
+          }))
+          .filter((debt) => debt.amount > 0),
+      ];
   const upcoming = (next.data ?? []).map((row) => toMeeting(row, categories));
   const urlWith =
     (category?: string): UrlFor =>
@@ -132,7 +172,7 @@ async function Schedule({
             view={view}
             url={url}
             busy={new Set(meetings.map((meeting) => meeting.date))}
-            due={new Set(bills.map((bill) => bill.next_due_on))}
+            due={due}
           />
         </section>
         <section className="border-b p-4 xl:border-t">
@@ -250,7 +290,7 @@ async function Schedule({
 
         <Card className={cn(CARD, "gap-0 py-0")}>
           {view === "bulan" && (
-            <MonthView {...calendar} days={grid} month={month} bills={bills} />
+            <MonthView {...calendar} days={grid} month={month} due={due} />
           )}
           {view === "minggu" && <TimeView {...calendar} days={weekOf(date)} />}
           {view === "hari" && <TimeView {...calendar} days={[date]} />}
@@ -258,7 +298,7 @@ async function Schedule({
             <AgendaView
               {...calendar}
               days={grid.filter((day) => day.startsWith(month))}
-              bills={bills}
+              due={due}
             />
           )}
         </Card>
@@ -310,9 +350,10 @@ function MiniCalendar({
   view: View;
   url: UrlFor;
   busy: Set<string>;
-  due: Set<string>;
+  due: DueItem[];
 }) {
   const month = date.slice(0, 7);
+  const list = new Intl.ListFormat("id-ID");
 
   return (
     <>
@@ -340,15 +381,17 @@ function MiniCalendar({
           </span>
         ))}
         {days.map((day) => {
+          const dayDue = due.filter((item) => item.date === day);
           const marks = [
             busy.has(day) && "meeting",
-            due.has(day) && "tagihan",
-          ].filter(Boolean);
+            dayDue.some((item) => item.kind === "bill") && "tagihan",
+            dayDue.some((item) => item.kind !== "bill") && "utang piutang",
+          ].filter((mark) => mark !== false);
           return (
             <Link
               key={day}
               href={url("hari", day)}
-              aria-label={`${formatDay(day, { dateStyle: "long" })}${marks.length ? `, ada ${marks.join(" dan ")}` : ""}`}
+              aria-label={`${formatDay(day, { dateStyle: "long" })}${marks.length ? `, ada ${list.format(marks)}` : ""}`}
               aria-current={day === today ? "date" : undefined}
               className={cn(
                 "relative grid size-8 place-items-center rounded-md hover:bg-muted",
