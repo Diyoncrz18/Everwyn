@@ -38,17 +38,20 @@ type Status = "paid" | "late" | "soon" | "later" | "open";
 const sum = (rows: { amount: number }[]) =>
   rows.reduce((total, row) => total + row.amount, 0);
 
-/** What is paid and left of each debt, with its payments newest first. */
+/**
+ * What is paid and left of each debt, with its payments newest first. Payments
+ * come embedded in their debt: one read of all payments stops at 1000 rows.
+ */
+// shortcut: PostgREST caps each embed at 1000 rows too, so a debt with more than 1000 payments reads short; sum in the database if one gets there.
 export const withBalance = (
-  debts: Debt[],
-  payments: DebtPayment[],
+  debts: (Debt & { debt_payments: DebtPayment[] })[],
 ): DebtBalance[] =>
-  debts.map((debt) => {
-    const own = payments
-      .filter((payment) => payment.debt_id === debt.id)
-      .sort((a, b) => b.paid_on.localeCompare(a.paid_on));
-    const paid = sum(own);
-    return { ...debt, paid, left: debt.amount - paid, payments: own };
+  debts.map(({ debt_payments, ...debt }) => {
+    const payments = [...debt_payments].sort((a, b) =>
+      b.paid_on.localeCompare(a.paid_on),
+    );
+    const paid = sum(payments);
+    return { ...debt, paid, left: debt.amount - paid, payments };
   });
 
 /** By due date, those without one last, then by the day it started. */

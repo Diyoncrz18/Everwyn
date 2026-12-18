@@ -42,20 +42,19 @@ async function Debts({
   if (!auth) redirect("/login");
 
   const today = toDateString(new Date());
-  const [debts, payments] = await Promise.all([
-    supabase
-      .from("debts")
-      .select("id, kind, person, amount, started_on, due_on, notes")
-      .order("person"),
-    supabase
-      .from("debt_payments")
-      .select("id, debt_id, amount, paid_on, note")
-      .order("created_at", { ascending: false }),
-  ]);
-  const error = debts.error ?? payments.error;
+  const { data, error } = await supabase
+    .from("debts")
+    .select(
+      "id, kind, person, amount, started_on, due_on, notes, debt_payments(id, debt_id, amount, paid_on, note)",
+    )
+    .order("person")
+    .order("created_at", {
+      referencedTable: "debt_payments",
+      ascending: false,
+    });
   if (error) throw new Error(`Gagal memuat utang piutang: ${error.message}`);
 
-  const all = withBalance(debts.data ?? [], payments.data ?? []);
+  const all = withBalance(data ?? []);
   const summary = debtSummary(all, today);
   const unpaid = (kind: string) =>
     all.filter((debt) => debt.kind === kind && debt.left > 0).sort(byDue);
