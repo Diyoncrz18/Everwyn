@@ -84,6 +84,15 @@ export function budgetUsage(budgets: Budget[], spending: Spending[]) {
   };
 }
 
+const percent = new Intl.NumberFormat("id-ID", {
+  maximumFractionDigits: 1,
+  roundingMode: "floor",
+});
+
+/** "79,9%", rounded down so it never reads as the next status. */
+export const percentUsed = (spent: number, amount: number) =>
+  `${percent.format(amount > 0 ? (spent * 100) / amount : 0)}%`;
+
 /** What can still be spent each day of the current month, today included. */
 export function perDayLeft(left: number, month: string, today: string) {
   if (month !== today.slice(0, 7) || left <= 0) return null;
