@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { tool } from "ai";
 import { z } from "zod";
 
+import { ASSET_STATUS, summarize } from "./assets.ts";
 import { parseDate } from "./calendar.ts";
 import type { Database } from "./database.types.ts";
 import { addDays } from "./dates.ts";
@@ -255,6 +256,29 @@ export const createTools = (supabase: SupabaseClient<Database>) => ({
             expense: total?.expense ?? 0,
           };
         }),
+      };
+    },
+  }),
+
+  readAssets: tool({
+    description:
+      "Membaca semua aset pengguna (barang dan investasi): kategori, status (owned dimiliki, sold dijual, gone hilang atau rusak), harga beli, nilai sekarang, dan garansi, serta ringkasan aset yang masih dimiliki. Nilainya rupiah; nilai aset tanpa nilai sekarang adalah harga belinya.",
+    inputSchema: z.object({}),
+    async execute() {
+      const { data, error } = await supabase
+        .from("assets")
+        .select(
+          "id, name, category, status, purchased_on, purchase_price, current_value, warranty_until, location, notes",
+        )
+        .order("name");
+      if (error) throw new Error(error.message);
+
+      return {
+        summary: summarize(data),
+        // The card only shows the first few, so owned assets go first.
+        assets: Object.keys(ASSET_STATUS).flatMap((status) =>
+          data.filter((asset) => asset.status === status),
+        ),
       };
     },
   }),
