@@ -1,6 +1,7 @@
 import { isToolUIPart } from "ai";
 import {
   CalendarDays,
+  ChartPie,
   FolderKanban,
   Gem,
   NotebookPen,
@@ -23,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { nameCard, type CardOutput, type PreparedCard } from "@/lib/ai";
 import { ASSET_STATUS, worthOf } from "@/lib/assets";
 import type { AiMessage } from "@/lib/ai-server";
+import { BUDGET_STATUS } from "@/lib/budgets";
 import { formatDay, formatRupiah, formatTimes } from "@/lib/format";
 import { NO_BOX } from "@/lib/notes";
 import { PROJECT_STATUS } from "@/lib/project-status";
@@ -35,6 +37,7 @@ const TASKS: Record<string, string> = {
   "tool-readMeetings": "Membaca jadwal",
   "tool-readProjects": "Membaca proyek",
   "tool-readAssets": "Membaca aset",
+  "tool-readBudgets": "Membaca anggaran",
   "tool-searchNotes": "Membaca catatan",
   "tool-addTransaction": "Menyiapkan transaksi",
   "tool-addMeeting": "Menyiapkan meeting",
@@ -197,6 +200,42 @@ export function AiResult({
                       : formatRupiah(worth),
               };
             })}
+          />
+        </Result>
+      );
+    }
+    case "tool-readBudgets": {
+      const { month, summary, rows } = part.output;
+      return (
+        <Result
+          icon={ChartPie}
+          title={`Anggaran ${formatDay(`${month}-01`, { month: "long", year: "numeric" })}`}
+          href={`/anggaran?bulan=${month}`}
+        >
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3">
+            {[
+              { label: "Total anggaran", value: summary.amount },
+              { label: "Terpakai", value: summary.spent },
+              {
+                label: summary.left < 0 ? "Lewat" : "Sisa",
+                value: Math.abs(summary.left),
+              },
+            ].map(({ label, value }) => (
+              <div key={label}>
+                <dt className="text-xs text-muted-foreground">{label}</dt>
+                <dd className="text-base font-semibold">
+                  {formatRupiah(value)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <Rows
+            empty="Belum ada anggaran."
+            rows={rows.map(({ id, category, status, left }) => ({
+              key: id,
+              label: category,
+              detail: `${BUDGET_STATUS[status].label}, ${left < 0 ? `lewat ${formatRupiah(-left)}` : `sisa ${formatRupiah(left)}`}`,
+            }))}
           />
         </Result>
       );

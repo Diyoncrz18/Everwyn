@@ -290,3 +290,81 @@ test("reads every asset, owned ones first, with totals of the owned ones", async
 test("says when the assets cannot be read", async () => {
   await assert.rejects(readAssets(null), /tidak terbaca/);
 });
+
+/** What readBudgets gives the AI, and the dates it asked spending for. */
+async function readBudgets(
+  month: string,
+  budgets: object[] | null,
+  spending: object[] = [],
+) {
+  const asked: unknown[] = [];
+  const { readBudgets } = createTools({
+    from: (table: string) => {
+      assert.equal(table, "budgets");
+      return {
+        select: () => ({
+          order: async () => ({
+            data: budgets,
+            error: budgets ? null : { message: "tidak terbaca" },
+          }),
+        }),
+      };
+    },
+    rpc: async (name: string, args: unknown) => {
+      assert.equal(name, "expense_by_category");
+      asked.push(args);
+      return { data: spending, error: null };
+    },
+  } as never);
+  const result = (await readBudgets.execute!(
+    { month },
+    { toolCallId: "1", messages: [], context: {} },
+  )) as {
+    month: string;
+    rows: { category: string; spent: number; status: string }[];
+    unbudgeted: object[];
+    summary: object;
+  };
+  return { ...result, asked };
+}
+
+test("reads the budgets of a month with what was spent", async () => {
+  const { month, rows, unbudgeted, summary, asked } = await readBudgets(
+    "2026-02",
+    [
+      { id: "1", category: "Makan", amount: 2_000_000 },
+      { id: "2", category: "Belanja", amount: 600_000 },
+    ],
+    [
+      { category: "Belanja", total: 760_000 },
+      { category: "makan", total: 1_000_000 },
+      { category: "Sewa", total: 1_800_000 },
+    ],
+  );
+  assert.equal(month, "2026-02");
+  assert.deepEqual(asked, [{ from_date: "2026-02-01", to_date: "2026-02-28" }]);
+  assert.deepEqual(
+    rows.map(({ category, spent, status }) => [category, spent, status]),
+    [
+      ["Belanja", 760_000, "over"],
+      ["Makan", 1_000_000, "safe"],
+    ],
+  );
+  assert.deepEqual(unbudgeted, [{ category: "Sewa", total: 1_800_000 }]);
+  assert.deepEqual(summary, {
+    count: 2,
+    amount: 2_600_000,
+    spent: 1_760_000,
+    left: 840_000,
+  });
+});
+
+test("reads this month when the month is empty, wrong, or still to come", async () => {
+  const thisMonth = toDateString(new Date()).slice(0, 7);
+  for (const month of ["", "Februari", "2099-01"])
+    assert.equal((await readBudgets(month, [])).month, thisMonth, month);
+});
+
+test("says when the budgets cannot be read", async () => {
+  await assert.rejects(readBudgets("", null), /tidak terbaca/);
+});
