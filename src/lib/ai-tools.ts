@@ -262,7 +262,7 @@ export const createTools = (supabase: SupabaseClient<Database>) => ({
 
   readAssets: tool({
     description:
-      "Membaca semua aset pengguna (barang dan investasi): kategori, status (owned dimiliki, sold dijual, gone hilang atau rusak), harga beli, nilai sekarang, dan garansi, serta ringkasan aset yang masih dimiliki. Nilainya rupiah; nilai aset tanpa nilai sekarang adalah harga belinya.",
+      "Membaca semua aset pengguna (barang dan investasi): kategori, status (owned dimiliki, sold dijual, gone hilang atau rusak), harga beli, nilai sekarang, dan garansi, serta ringkasan aset yang masih dimiliki. Nilainya rupiah; nilai aset tanpa nilai sekarang adalah harga belinya, dan gain adalah selisih nilai dengan harga beli, hanya untuk aset yang punya harga beli.",
     inputSchema: z.object({}),
     async execute() {
       const { data, error } = await supabase
