@@ -13,8 +13,9 @@ import {
   loadAi,
 } from "@/lib/ai-server";
 import { ASSET_CATEGORIES, ASSET_STATUS, parsePrice } from "@/lib/assets";
+import { BILL_REPEAT, isDate } from "@/lib/bills";
 import { categoryKey, parseAmount } from "@/lib/budgets";
-import { TIME_ZONE } from "@/lib/format";
+import { TIME_ZONE, toDateString } from "@/lib/format";
 import { parseRepo } from "@/lib/github";
 import { parseTags } from "@/lib/notes";
 import { passwordProblem } from "@/lib/profile";
@@ -309,6 +310,95 @@ export async function deleteBudget(form: FormData): Promise<SaveResult> {
     .from("budgets")
     .delete()
     .eq("id", text(form, "id"));
+  return finish(error);
+}
+
+const AMOUNT_HINT =
+  "Isi jumlah lebih dari 0 dengan angka biasa tanpa titik, misalnya 350000.";
+
+export async function saveBill(form: FormData): Promise<SaveResult> {
+  const name = text(form, "name");
+  const amount = parseAmount(text(form, "amount"));
+  const category = text(form, "category") || "Tagihan";
+  const repeat = text(form, "repeat");
+  const next_due_on = text(form, "next_due_on");
+  const notes = text(form, "notes");
+  if (!name) return "Nama wajib diisi.";
+  if (name.length > 80) return "Nama paling panjang 80 karakter.";
+  if (amount === null) return AMOUNT_HINT;
+  if (category.length > 60) return "Kategori paling panjang 60 karakter.";
+  if (!Object.hasOwn(BILL_REPEAT, repeat))
+    return "Pilih pengulangan dari daftar.";
+  if (!isDate(next_due_on))
+    return "Isi jatuh tempo berikutnya dengan tanggal yang ada.";
+  if (notes.length > 500) return "Catatan paling panjang 500 karakter.";
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("bills").upsert({
+    id: rowId(form),
+    name,
+    amount,
+    category,
+    repeat,
+    // Kept apart, so a bill on the 31st returns to the 31st after February.
+    due_day: Number(next_due_on.slice(8)),
+    next_due_on,
+    notes: notes || null,
+    updated_at: new Date().toISOString(),
+  });
+  return finish(error);
+}
+
+/** Stopped bills stay, so their history is kept. */
+export async function setBillActive(
+  id: string,
+  active: boolean,
+): Promise<SaveResult> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("bills")
+    .update({ active, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  return finish(error);
+}
+
+/** Its payments stay in Keuangan, without the link to the bill. */
+export async function deleteBill(form: FormData): Promise<SaveResult> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("bills")
+    .delete()
+    .eq("id", text(form, "id"));
+  return finish(error);
+}
+
+/** Records the expense and moves the due date on by one period. */
+export async function payBill(form: FormData): Promise<SaveResult> {
+  const id = text(form, "id");
+  const amount = parseAmount(text(form, "amount"));
+  const paid_on = text(form, "paid_on");
+  if (amount === null) return AMOUNT_HINT;
+  if (!isDate(paid_on)) return "Isi tanggal bayar dengan tanggal yang ada.";
+  if (paid_on > toDateString(new Date()))
+    return "Tanggal bayar tidak boleh setelah hari ini.";
+
+  const supabase = await createClient();
+  // A page left open after paying still shows the old due date.
+  const { data: bill } = await supabase
+    .from("bills")
+    .select("next_due_on")
+    .eq("id", id)
+    .maybeSingle();
+  if (bill && bill.next_due_on !== text(form, "due"))
+    return "Tagihan ini sudah ditandai lunas. Muat ulang halaman untuk melihat tanggal barunya.";
+
+  const { error } = await supabase.rpc("pay_bill", {
+    target: id,
+    paid_amount: amount,
+    paid_on,
+  });
+  if (error?.code === "P0001") return "Tagihan ini sudah dihentikan.";
+  if (error?.code === "P0002") return "Tagihan tidak ditemukan.";
   return finish(error);
 }
 
