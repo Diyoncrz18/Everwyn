@@ -90,4 +90,15 @@ cross join (values
 ) as a (name, category, status, bought_ago, price, value, warranty_in, location)
 where u.email = 'demo@everwyn.test';
 
+insert into public.budgets (user_id, category, amount)
+select u.id, b.category, b.amount
+from auth.users u
+cross join (values
+  ('Makan', 2000000),
+  ('Belanja', 600000),
+  ('Transportasi', 500000),
+  ('Tagihan', 700000)
+) as b (category, amount)
+where u.email = 'demo@everwyn.test';
+
 insert into private.super_admin (user_id) select id from auth.users where email = 'demo@everwyn.test';
