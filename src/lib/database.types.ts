@@ -51,6 +51,20 @@ export type Database = {
                   Relationships: [
 
                   ]
+                },"bills": {
+                  Row: {
+                    "active": boolean,"amount": number,"category": string,"created_at": string,"due_day": number,"id": string,"name": string,"next_due_on": string,"notes": string | null,"repeat": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"amount": number,"category"?: string,"created_at"?: string,"due_day": number,"id"?: string,"name": string,"next_due_on": string,"notes"?: string | null,"repeat"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "active"?: boolean,"amount"?: number,"category"?: string,"created_at"?: string,"due_day"?: number,"id"?: string,"name"?: string,"next_due_on"?: string,"notes"?: string | null,"repeat"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+
+                  ]
                 },"budgets": {
                   Row: {
                     "amount": number,"category": string,"created_at": string,"id": string,"updated_at": string,"user_id": string
@@ -155,17 +169,23 @@ isOneToOne: false
                   ]
                 },"transactions": {
                   Row: {
-                    "amount": number,"category": string | null,"created_at": string,"id": string,"note": string | null,"occurred_on": string,"project_id": string | null,"type": string,"user_id": string
+                    "amount": number,"bill_id": string | null,"category": string | null,"created_at": string,"id": string,"note": string | null,"occurred_on": string,"project_id": string | null,"type": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"category"?: string | null,"created_at"?: string,"id"?: string,"note"?: string | null,"occurred_on": string,"project_id"?: string | null,"type": string,"user_id"?: string
+                    "amount": number,"bill_id"?: string | null,"category"?: string | null,"created_at"?: string,"id"?: string,"note"?: string | null,"occurred_on": string,"project_id"?: string | null,"type": string,"user_id"?: string
                   }
                   Update: {
-                    "amount"?: number,"category"?: string | null,"created_at"?: string,"id"?: string,"note"?: string | null,"occurred_on"?: string,"project_id"?: string | null,"type"?: string,"user_id"?: string
+                    "amount"?: number,"bill_id"?: string | null,"category"?: string | null,"created_at"?: string,"id"?: string,"note"?: string | null,"occurred_on"?: string,"project_id"?: string | null,"type"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "transactions_user_id_bill_id_fkey"
+      columns: ["user_id","bill_id"]
+isOneToOne: false
+      referencedRelation: "bills"
+      referencedColumns: ["user_id","id"]
+    },{
       foreignKeyName: "transactions_user_id_project_id_fkey"
       columns: ["user_id","project_id"]
 isOneToOne: false
@@ -210,6 +230,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "created_at": string,"display_name": string,"email": string,"full_name": string,"id": string,"last_sign_in_at": string,"providers": (string)[],"status": string
             }[]
+                           },
+"pay_bill":
+{ Args: { "paid_amount": number,"paid_on": string,"target": string }; Returns: string
                            },
 "set_user_blocked":
 { Args: { "blocked": boolean,"target": string }; Returns: undefined
