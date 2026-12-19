@@ -471,22 +471,15 @@ export async function addDebtPayment(form: FormData): Promise<SaveResult> {
   if (note.length > 200) return "Catatan paling panjang 200 karakter.";
 
   const supabase = await createClient();
-  const [{ data: debt }, { data: payments }] = await Promise.all([
-    supabase.from("debts").select("amount").eq("id", debt_id).maybeSingle(),
-    supabase.from("debt_payments").select("amount").eq("debt_id", debt_id),
-  ]);
-  if (!debt) return "Catatan ini sudah dihapus. Muat ulang halaman.";
-  // A second click or another tab would otherwise record the same payment twice.
-  const left = (payments ?? []).reduce(
-    (rest, payment) => rest - payment.amount,
-    debt.amount,
-  );
-  if (left !== Number(text(form, "left")))
-    return "Sisa sudah berubah. Muat ulang halaman.";
-
-  const { error } = await supabase
-    .from("debt_payments")
-    .insert({ debt_id, amount, paid_on, note: note || null });
+  // The database compares the left amount under a lock, so another tab or a
+  // second click cannot record the same payment twice.
+  const { error } = await supabase.rpc("add_debt_payment", {
+    target: debt_id,
+    paid_amount: amount,
+    paid_on,
+    note,
+    expected_left: Number(text(form, "left")),
+  });
   return finishDebt(error);
 }
 
