@@ -7,6 +7,7 @@ import { Suspense, type ReactNode } from "react";
 import { EditClient } from "@/components/client-forms";
 import { ContactLinks } from "@/components/client-list";
 import { CARD, DashboardCard } from "@/components/dashboard-card";
+import { AddProject } from "@/components/forms";
 import { MoneySummary } from "@/components/money-summary";
 import { ProjectTable } from "@/components/project-table";
 import { TransactionTable } from "@/components/transaction-table";
@@ -15,11 +16,9 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toDateString } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
-import { cn } from "@/lib/utils";
+import { cn, UUID } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Detail klien | Everwyn" };
-
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export default function ClientPage({ params }: PageProps<"/klien/[id]">) {
   return (
@@ -39,34 +38,43 @@ async function ClientDetail({
   if (!UUID.test(id)) return <NotFound />;
 
   // shortcut: the API returns at most 1000 rows per list, add paging before a client's transactions exceed that
-  const [clientRow, projectRows, totals, transactions] = await Promise.all([
-    supabase
-      .from("clients")
-      .select("id, name, company, email, phone, notes")
-      .eq("id", id)
-      .maybeSingle(),
-    supabase
-      .from("projects")
-      .select("id, name, status, github_repo, start_date, due_date, client_id")
-      .order("name"),
-    supabase.from("project_totals").select("project_id, income, expense"),
-    supabase
-      .from("transactions")
-      .select(
-        "id, type, amount, category, note, occurred_on, project_id, projects!inner(client_id)",
-      )
-      .eq("projects.client_id", id)
-      .order("occurred_on", { ascending: false })
-      .order("created_at", { ascending: false }),
-  ]);
+  const [clientRow, clientRows, projectRows, totals, transactions] =
+    await Promise.all([
+      supabase
+        .from("clients")
+        .select("id, name, company, email, phone, notes")
+        .eq("id", id)
+        .maybeSingle(),
+      supabase.from("clients").select("id, name").order("name"),
+      supabase
+        .from("projects")
+        .select(
+          "id, name, status, github_repo, start_date, due_date, client_id",
+        )
+        .order("name"),
+      supabase.from("project_totals").select("project_id, income, expense"),
+      supabase
+        .from("transactions")
+        .select(
+          "id, type, amount, category, note, occurred_on, project_id, projects!inner(client_id)",
+        )
+        .eq("projects.client_id", id)
+        .order("occurred_on", { ascending: false })
+        .order("created_at", { ascending: false }),
+    ]);
   const error =
-    clientRow.error ?? projectRows.error ?? totals.error ?? transactions.error;
+    clientRow.error ??
+    clientRows.error ??
+    projectRows.error ??
+    totals.error ??
+    transactions.error;
   if (error) throw new Error(`Gagal memuat klien: ${error.message}`);
 
   const client = clientRow.data;
   if (!client) return <NotFound />;
 
   const today = toDateString(new Date());
+  const clients = clientRows.data ?? [];
   const allProjects = projectRows.data ?? [];
   const projects = allProjects.filter((row) => row.client_id === id);
   const ids = new Set(projects.map((row) => row.id));
@@ -112,6 +120,7 @@ async function ClientDetail({
         <DashboardCard
           title="Proyek"
           icon={FolderKanban}
+          action={<AddProject clients={clients} clientId={id} />}
           className="col-span-12 xl:col-span-5"
           contentClassName="p-0"
         >
@@ -120,6 +129,8 @@ async function ClientDetail({
               projects={projects}
               today={today}
               balances={balances}
+              clients={clients}
+              showClient={false}
             />
           ) : (
             <Empty>Belum ada proyek untuk klien ini.</Empty>

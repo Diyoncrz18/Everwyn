@@ -27,6 +27,7 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
+import type { ClientOption } from "@/lib/clients";
 import type { Tables } from "@/lib/database.types";
 import { formatDay, formatRupiah, formatTimes } from "@/lib/format";
 import { PROJECT_STATUS } from "@/lib/project-status";
@@ -194,7 +195,13 @@ function TransactionFields({
 
 export type Project = Pick<
   Tables<"projects">,
-  "id" | "name" | "status" | "github_repo" | "start_date" | "due_date"
+  | "id"
+  | "name"
+  | "status"
+  | "github_repo"
+  | "start_date"
+  | "due_date"
+  | "client_id"
 >;
 
 export type Category = Pick<
@@ -522,19 +529,33 @@ function CategoryFields({ name, color }: { name?: string; color: string }) {
   );
 }
 
-export function AddProject({ status }: { status?: string }) {
+export function AddProject({
+  status,
+  clients,
+  clientId,
+}: {
+  status?: string;
+  clients: ClientOption[];
+  clientId?: string;
+}) {
   return (
     <FormDialog
       title="Tambah proyek"
       action={saveProject}
       trigger={<AddButton>Tambah proyek</AddButton>}
     >
-      <ProjectFields status={status} />
+      <ProjectFields status={status} clients={clients} clientId={clientId} />
     </FormDialog>
   );
 }
 
-export function EditProject({ project }: { project: Project }) {
+export function EditProject({
+  project,
+  clients,
+}: {
+  project: Project;
+  clients: ClientOption[];
+}) {
   return (
     <FormDialog
       title="Edit proyek"
@@ -550,7 +571,7 @@ export function EditProject({ project }: { project: Project }) {
       }
     >
       <input type="hidden" name="id" value={project.id} />
-      <ProjectFields project={project} />
+      <ProjectFields project={project} clients={clients} />
     </FormDialog>
   );
 }
@@ -587,9 +608,13 @@ export function DeleteProject({ project }: { project: Project }) {
 function ProjectFields({
   project,
   status = project?.status ?? "active",
+  clients,
+  clientId = project?.client_id ?? "",
 }: {
   project?: Project;
   status?: string;
+  clients: ClientOption[];
+  clientId?: string;
 }) {
   return (
     <>
@@ -605,6 +630,20 @@ function ProjectFields({
           {Object.entries(PROJECT_STATUS).map(([value, { label }]) => (
             <NativeSelectOption key={value} value={value}>
               {label}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </Field>
+      <Field label="Klien">
+        <NativeSelect
+          name="client_id"
+          defaultValue={clientId}
+          className="w-full"
+        >
+          <NativeSelectOption value="">Tanpa klien</NativeSelectOption>
+          {clients.map(({ id, name }) => (
+            <NativeSelectOption key={id} value={id}>
+              {name}
             </NativeSelectOption>
           ))}
         </NativeSelect>
