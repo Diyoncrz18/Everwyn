@@ -2,6 +2,7 @@ import { isToolUIPart } from "ai";
 import {
   CalendarDays,
   ChartPie,
+  Contact,
   FolderKanban,
   Gem,
   HandCoins,
@@ -44,6 +45,7 @@ const TASKS: Record<string, string> = {
   "tool-readBudgets": "Membaca anggaran",
   "tool-readBills": "Membaca tagihan",
   "tool-readDebts": "Membaca utang piutang",
+  "tool-readClients": "Membaca klien",
   "tool-searchNotes": "Membaca catatan",
   "tool-addTransaction": "Menyiapkan transaksi",
   "tool-addMeeting": "Menyiapkan meeting",
@@ -297,6 +299,38 @@ export function AiResult({
               key: debt.id,
               label: debtTitle(debt),
               detail: `${debt.left > 0 ? `Sisa ${formatRupiah(debt.left)}, ` : ""}${debtDueLabel(debt, today)}`,
+            }))}
+          />
+        </Result>
+      );
+    }
+    case "tool-readClients": {
+      const { summary, clients } = part.output;
+      return (
+        <Result icon={Contact} title="Klien" href="/klien">
+          <dl>
+            <dt className="text-xs text-muted-foreground">
+              Pemasukan dari klien
+            </dt>
+            <dd className="text-base font-semibold">
+              {formatRupiah(summary.income)}
+            </dd>
+          </dl>
+          <Rows
+            empty="Belum ada klien."
+            rows={clients.map((client) => ({
+              key: client.id,
+              label: client.name,
+              href: `/klien/${client.id}`,
+              detail: [
+                client.company,
+                client.phone ?? client.email,
+                client.projects.length
+                  ? `${client.projects.length} proyek, ${formatRupiah(client.income)}`
+                  : "Belum ada proyek",
+              ]
+                .filter(Boolean)
+                .join(", "),
             }))}
           />
         </Result>
