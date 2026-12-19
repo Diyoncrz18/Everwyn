@@ -249,7 +249,10 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "delete_user":
+            "add_debt_payment":
+{ Args: { "expected_left": number,"note": string,"paid_amount": number,"paid_on": string,"target": string }; Returns: string
+                           },
+"delete_user":
 { Args: { "target": string }; Returns: undefined
                            },
 "expense_by_category":

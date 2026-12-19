@@ -113,3 +113,38 @@ create trigger debts_cover_payments
   before update of amount, started_on on public.debts
   for each row when (new.amount < old.amount or new.started_on > old.started_on)
   execute function public.check_debt_change();
+
+-- Records a payment only while the debt still has what the form showed left.
+-- The lock makes two tabs that press Simpan at once take turns, so the second
+-- sees the first payment and is refused instead of recording it again.
+create function public.add_debt_payment(
+  target uuid, paid_amount numeric, paid_on date, note text, expected_left numeric
+)
+returns uuid
+language plpgsql security invoker set search_path = ''
+as $$
+declare
+  total numeric;
+  paid numeric;
+  payment uuid;
+begin
+  select amount into total from public.debts where id = target for update;
+  if not found then
+    raise exception 'Catatan ini sudah dihapus. Muat ulang halaman.' using errcode = 'P0001';
+  end if;
+  select coalesce(sum(amount), 0) into paid
+    from public.debt_payments
+    where debt_id = target;
+  if total - paid is distinct from expected_left then
+    raise exception 'Sisa sudah berubah. Muat ulang halaman.' using errcode = 'P0001';
+  end if;
+  -- The trigger still refuses a payment over what is left or before the debt.
+  insert into public.debt_payments (debt_id, amount, paid_on, note)
+    values (target, paid_amount, add_debt_payment.paid_on, nullif(add_debt_payment.note, ''))
+    returning id into payment;
+  return payment;
+end;
+$$;
+
+revoke all on function public.add_debt_payment from public, anon;
+grant execute on function public.add_debt_payment to authenticated;
