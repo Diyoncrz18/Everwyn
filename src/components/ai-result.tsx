@@ -591,7 +591,9 @@ function Rows({
               label
             )}
           </span>
-          <span className="text-muted-foreground">{detail}</span>
+          <span className="min-w-0 wrap-anywhere text-muted-foreground">
+            {detail}
+          </span>
         </li>
       ))}
       {total > SHOWN && (

@@ -121,7 +121,7 @@ async function ClientDetail({
           title="Proyek"
           icon={FolderKanban}
           action={<AddProject clients={clients} clientId={id} />}
-          className="col-span-12 xl:col-span-5"
+          className="col-span-12"
           contentClassName="p-0"
         >
           {projects.length > 0 ? (
@@ -139,7 +139,7 @@ async function ClientDetail({
         <DashboardCard
           title="Transaksi"
           icon={ReceiptText}
-          className="col-span-12 xl:col-span-7"
+          className="col-span-12"
           contentClassName="p-0"
         >
           {transactions.data?.length ? (
