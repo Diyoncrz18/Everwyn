@@ -79,6 +79,20 @@ export type Database = {
                   Relationships: [
 
                   ]
+                },"clients": {
+                  Row: {
+                    "company": string | null,"created_at": string,"email": string | null,"id": string,"name": string,"notes": string | null,"phone": string | null,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company"?: string | null,"created_at"?: string,"email"?: string | null,"id"?: string,"name": string,"notes"?: string | null,"phone"?: string | null,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "company"?: string | null,"created_at"?: string,"email"?: string | null,"id"?: string,"name"?: string,"notes"?: string | null,"phone"?: string | null,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+
+                  ]
                 },"debt_payments": {
                   Row: {
                     "amount": number,"created_at": string,"debt_id": string,"id": string,"note": string | null,"paid_on": string,"user_id": string
@@ -189,17 +203,23 @@ isOneToOne: false
                   ]
                 },"projects": {
                   Row: {
-                    "created_at": string,"due_date": string | null,"github_repo": string | null,"id": string,"name": string,"start_date": string | null,"status": string,"user_id": string
+                    "client_id": string | null,"created_at": string,"due_date": string | null,"github_repo": string | null,"id": string,"name": string,"start_date": string | null,"status": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"due_date"?: string | null,"github_repo"?: string | null,"id"?: string,"name": string,"start_date"?: string | null,"status"?: string,"user_id"?: string
+                    "client_id"?: string | null,"created_at"?: string,"due_date"?: string | null,"github_repo"?: string | null,"id"?: string,"name": string,"start_date"?: string | null,"status"?: string,"user_id"?: string
                   }
                   Update: {
-                    "created_at"?: string,"due_date"?: string | null,"github_repo"?: string | null,"id"?: string,"name"?: string,"start_date"?: string | null,"status"?: string,"user_id"?: string
+                    "client_id"?: string | null,"created_at"?: string,"due_date"?: string | null,"github_repo"?: string | null,"id"?: string,"name"?: string,"start_date"?: string | null,"status"?: string,"user_id"?: string
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "projects_user_id_client_id_fkey"
+      columns: ["user_id","client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["user_id","id"]
+    }
                   ]
                 },"transactions": {
                   Row: {

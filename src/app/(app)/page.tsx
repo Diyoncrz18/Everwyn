@@ -62,23 +62,30 @@ async function loadDashboard(period: number) {
 
   const now = new Date();
   const today = toDateString(now);
-  const [cashflow, meetings, projects, meetingCategories] = await Promise.all([
-    supabase
-      .from("daily_cashflow")
-      .select("occurred_on, income, expense, transaction_count")
-      .gte("occurred_on", cashflowStart(today, period))
-      .lte("occurred_on", today),
-    supabase
-      .from("meetings")
-      .select("id, title, starts_at, location")
-      .gte("ends_at", now.toISOString())
-      .order("starts_at"),
-    supabase
-      .from("projects")
-      .select("id, name, status, github_repo, start_date, due_date")
-      .order("due_date", { nullsFirst: false }),
-    supabase.from("meeting_categories").select("id, name, color").order("name"),
-  ]);
+  const [cashflow, meetings, projects, meetingCategories, clients] =
+    await Promise.all([
+      supabase
+        .from("daily_cashflow")
+        .select("occurred_on, income, expense, transaction_count")
+        .gte("occurred_on", cashflowStart(today, period))
+        .lte("occurred_on", today),
+      supabase
+        .from("meetings")
+        .select("id, title, starts_at, location")
+        .gte("ends_at", now.toISOString())
+        .order("starts_at"),
+      supabase
+        .from("projects")
+        .select(
+          "id, name, status, github_repo, start_date, due_date, client_id",
+        )
+        .order("due_date", { nullsFirst: false }),
+      supabase
+        .from("meeting_categories")
+        .select("id, name, color")
+        .order("name"),
+      supabase.from("clients").select("id, name").order("name"),
+    ]);
   const summary = summarizeCashflow(cashflow.data ?? [], today, period);
   const categories = await supabase.rpc("expense_by_category", {
     from_date: summary.days[0].date,
@@ -89,6 +96,7 @@ async function loadDashboard(period: number) {
     meetings.error ??
     projects.error ??
     meetingCategories.error ??
+    clients.error ??
     categories.error;
   if (error) throw new Error(`Gagal memuat dasbor: ${error.message}`);
 
@@ -100,6 +108,7 @@ async function loadDashboard(period: number) {
     meetings: meetings.data ?? [],
     meetingCategories: meetingCategories.data ?? [],
     projects: projects.data ?? [],
+    clients: clients.data ?? [],
   };
 }
 
@@ -117,6 +126,7 @@ async function Dashboard({
     meetings,
     meetingCategories,
     projects,
+    clients,
   } = await loadDashboard(period);
   const nextMeeting = meetings.at(0);
   const weekEnd = now.getTime() + WEEK_MS;
@@ -311,7 +321,7 @@ async function Dashboard({
       <DashboardCard
         title="Proyek"
         icon={FolderKanban}
-        action={<AddProject />}
+        action={<AddProject clients={clients} />}
         className="col-span-12 lg:col-span-8"
         contentClassName="p-0"
       >
@@ -319,6 +329,7 @@ async function Dashboard({
           <ProjectTable
             projects={openProjects.slice(0, PROJECT_LIMIT)}
             today={today}
+            clients={clients}
           />
         ) : (
           <Empty>Belum ada proyek yang dikerjakan.</Empty>

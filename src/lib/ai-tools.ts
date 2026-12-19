@@ -7,6 +7,7 @@ import { billStatus, billSummary, repeatLabel } from "./bills.ts";
 import { budgetUsage } from "./budgets.ts";
 import { parseDate } from "./calendar.ts";
 import { parseMonth } from "./cashflow.ts";
+import { clientStats, clientSummary } from "./clients.ts";
 import type { Database } from "./database.types.ts";
 import { addDays, addMonths, daysIn } from "./dates.ts";
 import {
@@ -235,13 +236,13 @@ export const createTools = (supabase: SupabaseClient<Database>) => ({
 
   readProjects: tool({
     description:
-      "Membaca semua proyek pengguna: status, tenggat, apakah terlambat, serta pemasukan dan pengeluarannya dalam rupiah.",
+      "Membaca semua proyek pengguna: status, tenggat, apakah terlambat, nama kliennya (client, kosong kalau tanpa klien), serta pemasukan dan pengeluarannya dalam rupiah.",
     inputSchema: z.object({}),
     async execute() {
       const [projects, totals] = await Promise.all([
         supabase
           .from("projects")
-          .select("id, name, status, start_date, due_date")
+          .select("id, name, status, start_date, due_date, clients(name)")
           .order("due_date", { nullsFirst: false }),
         supabase.from("project_totals").select("project_id, income, expense"),
       ]);
@@ -255,17 +256,20 @@ export const createTools = (supabase: SupabaseClient<Database>) => ({
         );
       return {
         // The card only shows the first few, so finished projects go last.
-        projects: [...ofStatus(false), ...ofStatus(true)].map((project) => {
-          const total = totals.data?.find(
-            (row) => row.project_id === project.id,
-          );
-          return {
-            ...project,
-            late: isLate(project, today),
-            income: total?.income ?? 0,
-            expense: total?.expense ?? 0,
-          };
-        }),
+        projects: [...ofStatus(false), ...ofStatus(true)].map(
+          ({ clients, ...project }) => {
+            const total = totals.data?.find(
+              (row) => row.project_id === project.id,
+            );
+            return {
+              ...project,
+              client: clients?.name ?? null,
+              late: isLate(project, today),
+              income: total?.income ?? 0,
+              expense: total?.expense ?? 0,
+            };
+          },
+        ),
       };
     },
   }),
@@ -394,6 +398,40 @@ export const createTools = (supabase: SupabaseClient<Database>) => ({
           ...rows.filter((debt) => debt.left > 0).sort(byDue),
           ...rows.filter((debt) => debt.left <= 0).sort(byLastPayment),
         ].map((debt) => ({ ...debt, status: debtStatus(debt, today) })),
+      };
+    },
+  }),
+
+  readClients: tool({
+    description:
+      "Membaca semua klien pengguna, urut nama: perusahaan, email, nomor telepon (phone), catatan, proyeknya (nama dan status: planned direncanakan, active berjalan, on_hold ditunda, done selesai), dan income, yaitu jumlah pemasukan semua proyek klien itu. Pengeluaran proyek tidak dihitung. summary: clients jumlah klien, withProjects klien yang punya proyek, active proyek berjalan, projects jumlah proyek klien, income pemasukan dari semua klien. Nilainya rupiah.",
+    inputSchema: z.object({}),
+    async execute() {
+      const [clients, projects, totals] = await Promise.all([
+        supabase
+          .from("clients")
+          .select("id, name, company, email, phone, notes")
+          .order("name"),
+        supabase
+          .from("projects")
+          .select("id, name, status, client_id")
+          .order("name"),
+        supabase.from("project_totals").select("project_id, income"),
+      ]);
+      const error = clients.error ?? projects.error ?? totals.error;
+      if (error) throw new Error(error.message);
+
+      const rows = clients.data ?? [];
+      const stats = clientStats(projects.data ?? [], totals.data ?? []);
+      return {
+        summary: clientSummary(rows, stats),
+        clients: rows.map((client) => ({
+          ...client,
+          projects: (projects.data ?? [])
+            .filter((project) => project.client_id === client.id)
+            .map(({ name, status }) => ({ name, status })),
+          income: stats.get(client.id)?.income ?? 0,
+        })),
       };
     },
   }),

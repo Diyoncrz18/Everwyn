@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronLeft, ReceiptText } from "lucide-react";
+import { CalendarDays, ChevronLeft, Contact, ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -21,11 +21,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toDateString } from "@/lib/format";
 import { MEETING_COLUMNS, toMeeting } from "@/lib/meetings";
 import { createClient } from "@/lib/supabase/server";
-import { cn } from "@/lib/utils";
+import { cn, UUID } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Detail proyek | Everwyn" };
-
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export default function ProjectPage({ params }: PageProps<"/proyek/[id]">) {
   return (
@@ -45,11 +43,13 @@ async function ProjectDetail({
   if (!UUID.test(id)) return <NotFound />;
 
   // shortcut: the API returns at most 1000 rows per list, add paging before a project exceeds that
-  const [projectRows, totals, transactions, meetings, categoryRows] =
+  const [projectRows, totals, transactions, meetings, categoryRows, clients] =
     await Promise.all([
       supabase
         .from("projects")
-        .select("id, name, status, github_repo, start_date, due_date")
+        .select(
+          "id, name, status, github_repo, start_date, due_date, client_id",
+        )
         .order("name"),
       supabase
         .from("project_totals")
@@ -71,13 +71,15 @@ async function ProjectDetail({
         .from("meeting_categories")
         .select("id, name, color")
         .order("name"),
+      supabase.from("clients").select("id, name").order("name"),
     ]);
   const error =
     projectRows.error ??
     totals.error ??
     transactions.error ??
     meetings.error ??
-    categoryRows.error;
+    categoryRows.error ??
+    clients.error;
   if (error) throw new Error(`Gagal memuat proyek: ${error.message}`);
 
   const projects = projectRows.data ?? [];
@@ -87,6 +89,8 @@ async function ProjectDetail({
   const now = new Date();
   const today = toDateString(now);
   const categories = categoryRows.data ?? [];
+  const clientOptions = clients.data ?? [];
+  const client = clientOptions.find(({ id }) => id === project.client_id);
   const meetingRows = meetings.data ?? [];
   const isOver = (row: { ends_at: string }) =>
     Date.parse(row.ends_at) < now.getTime();
@@ -103,6 +107,15 @@ async function ProjectDetail({
       >
         <div className="min-w-0 space-y-2">
           <h1 className="text-xl font-medium break-words">{project.name}</h1>
+          {client && (
+            <Link
+              href={`/klien/${client.id}`}
+              className="flex w-fit max-w-full items-center gap-1.5 rounded-sm text-muted-foreground outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <Contact aria-hidden className="size-3.5 shrink-0" />
+              <span className="min-w-0 wrap-anywhere">{client.name}</span>
+            </Link>
+          )}
           <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
             <ProjectStatus project={project} />
             <TimeLeft project={project} today={today} />
@@ -110,7 +123,7 @@ async function ProjectDetail({
           </div>
           <RepoLink repo={project.github_repo} />
         </div>
-        <EditProject project={project} />
+        <EditProject project={project} clients={clientOptions} />
       </Card>
 
       <MoneySummary

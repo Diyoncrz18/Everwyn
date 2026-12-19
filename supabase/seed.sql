@@ -57,6 +57,23 @@ update public.meetings m set project_id = p.id
 from public.projects p
 where p.user_id = m.user_id and p.name = 'Aplikasi kasir' and m.title <> 'Diskusi rencana kuartal depan';
 
+insert into public.clients (user_id, name, company, email, phone)
+select u.id, c.name, c.company, c.email, c.phone
+from auth.users u
+cross join (values
+  ('Budi Santoso', 'PT Sinar Jaya', 'budi@sinarjaya.test', '+62 812-0000-1111'),
+  ('Toko Maju', null, null, '0812-3456-7890'),
+  ('Rina Wijaya', null, null, null)
+) as c (name, company, email, phone)
+where u.email = 'demo@everwyn.test';
+
+update public.projects p set client_id = c.id
+from public.clients c
+where c.user_id = p.user_id and (c.name, p.name) in (
+  ('Budi Santoso', 'Aplikasi kasir'), ('Budi Santoso', 'Landing page klien'),
+  ('Toko Maju', 'Integrasi pembayaran')
+);
+
 insert into public.note_boxes (user_id, name, icon, color, pinned)
 select u.id, b.name, b.icon, b.color, b.pinned
 from auth.users u

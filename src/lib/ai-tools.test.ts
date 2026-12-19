@@ -562,3 +562,115 @@ test("reads the debts, unpaid ones first by due date, with what is left", async 
 test("says when the debts cannot be read", async () => {
   await assert.rejects(readDebts(null), /tidak terbaca/);
 });
+
+/** A Supabase client whose every table query answers with these rows. */
+const tables = (rows: Record<string, object[] | null>) =>
+  createTools({
+    from: (table: string) => ({
+      select: () => {
+        const data = rows[table];
+        const answer = Promise.resolve({
+          data,
+          error: data ? null : { message: "tidak terbaca" },
+        });
+        return Object.assign(answer, { order: () => answer });
+      },
+    }),
+  } as never);
+
+const call = { toolCallId: "1", messages: [], context: {} };
+
+const budi = {
+  id: "c1",
+  name: "Budi Santoso",
+  company: "PT Sinar Jaya",
+  email: "budi@sinarjaya.test",
+  phone: "+62 812-0000-1111",
+  notes: null,
+};
+const rina = { ...budi, id: "c2", name: "Rina Wijaya", company: null };
+
+test("reads the clients with their contacts, projects and income", async () => {
+  const { readClients } = tables({
+    clients: [budi, rina],
+    projects: [
+      { id: "p1", name: "Aplikasi kasir", status: "active", client_id: "c1" },
+      { id: "p2", name: "Landing page", status: "done", client_id: "c1" },
+      { id: "p3", name: "Riset", status: "active", client_id: null },
+    ],
+    project_totals: [
+      { project_id: "p1", income: 3_000_000, expense: 500_000 },
+      { project_id: "p2", income: 950_000, expense: 0 },
+      { project_id: "p3", income: 7_000_000, expense: 0 },
+    ],
+  });
+  const result = await readClients.execute!({}, call);
+  assert.deepEqual(result, {
+    summary: {
+      clients: 2,
+      withProjects: 1,
+      active: 1,
+      projects: 2,
+      income: 3_950_000,
+    },
+    clients: [
+      {
+        ...budi,
+        projects: [
+          { name: "Aplikasi kasir", status: "active" },
+          { name: "Landing page", status: "done" },
+        ],
+        income: 3_950_000,
+      },
+      { ...rina, projects: [], income: 0 },
+    ],
+  });
+});
+
+test("says when the clients cannot be read", async () => {
+  const { readClients } = tables({
+    clients: null,
+    projects: [],
+    project_totals: [],
+  });
+  await assert.rejects(
+    async () => readClients.execute!({}, call),
+    /tidak terbaca/,
+  );
+});
+
+test("names the client of each project", async () => {
+  const { readProjects } = tables({
+    projects: [
+      {
+        id: "p1",
+        name: "Aplikasi kasir",
+        status: "active",
+        start_date: null,
+        due_date: null,
+        client_id: "c1",
+        clients: { name: "Budi Santoso" },
+      },
+      {
+        id: "p2",
+        name: "Riset",
+        status: "planned",
+        start_date: null,
+        due_date: null,
+        client_id: null,
+        clients: null,
+      },
+    ],
+    project_totals: [],
+  });
+  const { projects } = (await readProjects.execute!({}, call)) as {
+    projects: { name: string; client: string | null }[];
+  };
+  assert.deepEqual(
+    projects.map(({ name, client }) => [name, client]),
+    [
+      ["Aplikasi kasir", "Budi Santoso"],
+      ["Riset", null],
+    ],
+  );
+});

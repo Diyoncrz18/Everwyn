@@ -15,6 +15,7 @@ import {
 import { ASSET_CATEGORIES, ASSET_STATUS, parsePrice } from "@/lib/assets";
 import { BILL_REPEAT, dueDayFor, isDate } from "@/lib/bills";
 import { categoryKey, parseAmount } from "@/lib/budgets";
+import { isEmail, isPhone } from "@/lib/clients";
 import { DEBT_KIND } from "@/lib/debts";
 import { TIME_ZONE, toDateString } from "@/lib/format";
 import { parseRepo } from "@/lib/github";
@@ -22,6 +23,7 @@ import { parseTags } from "@/lib/notes";
 import { passwordProblem } from "@/lib/profile";
 import { encrypt } from "@/lib/secret";
 import { createClient } from "@/lib/supabase/server";
+import { UUID } from "@/lib/utils";
 
 /** Error message for the form, or null when the row was saved. */
 export type SaveResult = string | null;
@@ -123,11 +125,13 @@ export async function saveProject(form: FormData): Promise<SaveResult> {
   const repo = text(form, "github_repo");
   const start = text(form, "start_date");
   const end = text(form, "due_date");
+  const client = text(form, "client_id");
   if (!name) return "Nama wajib diisi.";
   if (repo && !parseRepo(repo))
     return "Isi repositori dengan tautan GitHub atau pemilik/nama.";
   if (start && end && end < start)
     return "Tanggal selesai tidak boleh sebelum tanggal mulai.";
+  if (client && !UUID.test(client)) return "Pilih klien dari daftar.";
 
   const supabase = await createClient();
   const { error } = await supabase.from("projects").upsert({
@@ -137,7 +141,11 @@ export async function saveProject(form: FormData): Promise<SaveResult> {
     github_repo: parseRepo(repo),
     start_date: start || null,
     due_date: end || null,
+    client_id: client || null,
   });
+  // The only foreign key a user can break here is the client's.
+  if (error?.code === "23503")
+    return "Klien itu sudah dihapus. Muat ulang halaman.";
   return finish(error);
 }
 
@@ -488,6 +496,43 @@ export async function deleteDebtPayment(form: FormData): Promise<SaveResult> {
   const supabase = await createClient();
   const { error } = await supabase
     .from("debt_payments")
+    .delete()
+    .eq("id", text(form, "id"));
+  return finish(error);
+}
+
+export async function saveClient(form: FormData): Promise<SaveResult> {
+  const name = text(form, "name");
+  const company = text(form, "company");
+  const email = text(form, "email");
+  const phone = text(form, "phone");
+  const notes = text(form, "notes");
+  if (!name) return "Nama wajib diisi.";
+  if (name.length > 80) return "Nama paling panjang 80 karakter.";
+  if (company.length > 80) return "Perusahaan paling panjang 80 karakter.";
+  if (email && !isEmail(email)) return "Email tidak valid.";
+  if (phone && !isPhone(phone))
+    return "Nomor telepon hanya berisi 6 sampai 15 angka, boleh dengan +, spasi, tanda hubung, dan kurung.";
+  if (notes.length > 500) return "Catatan paling panjang 500 karakter.";
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("clients").upsert({
+    id: rowId(form),
+    name,
+    company: company || null,
+    email: email || null,
+    phone: phone || null,
+    notes: notes || null,
+    updated_at: new Date().toISOString(),
+  });
+  return finish(error);
+}
+
+/** Its projects stay, without a client. */
+export async function deleteClient(form: FormData): Promise<SaveResult> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("clients")
     .delete()
     .eq("id", text(form, "id"));
   return finish(error);
