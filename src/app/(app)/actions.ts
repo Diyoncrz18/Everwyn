@@ -23,6 +23,7 @@ import { parseTags } from "@/lib/notes";
 import { passwordProblem } from "@/lib/profile";
 import { encrypt } from "@/lib/secret";
 import { createClient } from "@/lib/supabase/server";
+import { UUID } from "@/lib/utils";
 
 /** Error message for the form, or null when the row was saved. */
 export type SaveResult = string | null;
@@ -124,11 +125,13 @@ export async function saveProject(form: FormData): Promise<SaveResult> {
   const repo = text(form, "github_repo");
   const start = text(form, "start_date");
   const end = text(form, "due_date");
+  const client = text(form, "client_id");
   if (!name) return "Nama wajib diisi.";
   if (repo && !parseRepo(repo))
     return "Isi repositori dengan tautan GitHub atau pemilik/nama.";
   if (start && end && end < start)
     return "Tanggal selesai tidak boleh sebelum tanggal mulai.";
+  if (client && !UUID.test(client)) return "Pilih klien dari daftar.";
 
   const supabase = await createClient();
   const { error } = await supabase.from("projects").upsert({
@@ -138,7 +141,11 @@ export async function saveProject(form: FormData): Promise<SaveResult> {
     github_repo: parseRepo(repo),
     start_date: start || null,
     due_date: end || null,
+    client_id: client || null,
   });
+  // The only foreign key a user can break here is the client's.
+  if (error?.code === "23503")
+    return "Klien itu sudah dihapus. Muat ulang halaman.";
   return finish(error);
 }
 

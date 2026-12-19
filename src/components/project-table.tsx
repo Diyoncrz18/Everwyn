@@ -11,6 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import type { ClientOption } from "@/lib/clients";
 import { formatDay, formatRelativeDay, formatRupiah } from "@/lib/format";
 import { BAD, PROJECT_STATUS, isLate } from "@/lib/project-status";
 
@@ -68,10 +69,15 @@ export function ProjectTable({
   projects,
   today,
   balances,
+  clients,
+  showClient = true,
 }: {
   projects: Project[];
   today: string;
   balances?: Map<string | null, number>;
+  clients: ClientOption[];
+  /** Off on a client's own page, where every row has the same client. */
+  showClient?: boolean;
 }) {
   return (
     // The columns follow the width of the card, which is narrower on the dashboard.
@@ -95,6 +101,8 @@ export function ProjectTable({
         <TableBody>
           {projects.map((project) => {
             const balance = balances?.get(project.id);
+            const client =
+              showClient && clients.find(({ id }) => id === project.client_id);
             return (
               <TableRow key={project.id}>
                 <TableCell className="w-full max-w-0 px-4 py-4 @xl:px-6">
@@ -105,6 +113,15 @@ export function ProjectTable({
                   >
                     {project.name}
                   </Link>
+                  {client && (
+                    <Link
+                      href={`/klien/${client.id}`}
+                      title={client.name}
+                      className="block w-fit max-w-full truncate rounded-sm text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                    >
+                      {client.name}
+                    </Link>
+                  )}
                   <p className="whitespace-normal text-muted-foreground">
                     {formatDates(project)}
                     {isLate(project, today) && (
@@ -125,7 +142,7 @@ export function ProjectTable({
                   </TableCell>
                 )}
                 <TableCell className="px-2 text-right @xl:px-6">
-                  <EditProject project={project} />
+                  <EditProject project={project} clients={clients} />
                   <DeleteProject project={project} />
                 </TableCell>
               </TableRow>

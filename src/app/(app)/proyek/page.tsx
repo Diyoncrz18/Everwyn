@@ -30,17 +30,19 @@ async function Projects({
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth) redirect("/login");
 
-  const [rows, totals] = await Promise.all([
+  const [rows, totals, clientRows] = await Promise.all([
     supabase
       .from("projects")
-      .select("id, name, status, github_repo, start_date, due_date")
+      .select("id, name, status, github_repo, start_date, due_date, client_id")
       .order("due_date", { nullsFirst: false })
       .order("created_at"),
     supabase.from("project_totals").select("project_id, income, expense"),
+    supabase.from("clients").select("id, name").order("name"),
   ]);
-  const error = rows.error ?? totals.error;
+  const error = rows.error ?? totals.error ?? clientRows.error;
   if (error) throw new Error(`Gagal memuat proyek: ${error.message}`);
   const data = rows.data ?? [];
+  const clients = clientRows.data ?? [];
   const balances = new Map(
     totals.data?.map((row) => [
       row.project_id,
@@ -61,7 +63,7 @@ async function Projects({
       <DashboardCard
         title="Daftar proyek"
         icon={FolderKanban}
-        action={<AddProject status={selected} />}
+        action={<AddProject status={selected} clients={clients} />}
         contentClassName="p-0"
       >
         <FilterTabs
@@ -84,6 +86,7 @@ async function Projects({
             projects={projects}
             today={toDateString(new Date())}
             balances={balances}
+            clients={clients}
           />
         ) : (
           <p className="grid min-h-40 place-items-center p-4 text-center text-muted-foreground">
