@@ -87,7 +87,9 @@ function ClientFields({ client }: { client?: Client }) {
         <InputField
           label="Email (opsional)"
           name="email"
-          type="email"
+          inputMode="email"
+          autoCapitalize="none"
+          spellCheck={false}
           maxLength={254}
           defaultValue={client?.email ?? ""}
         />
