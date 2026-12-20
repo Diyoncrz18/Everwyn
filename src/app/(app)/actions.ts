@@ -19,6 +19,7 @@ import { isEmail, isPhone } from "@/lib/clients";
 import { DEBT_KIND } from "@/lib/debts";
 import { TIME_ZONE, toDateString } from "@/lib/format";
 import { parseRepo } from "@/lib/github";
+import { invoiceTotals, MAX_TOTAL, parseItems } from "@/lib/invoices";
 import { parseTags } from "@/lib/notes";
 import { passwordProblem } from "@/lib/profile";
 import { encrypt } from "@/lib/secret";
@@ -528,14 +529,141 @@ export async function saveClient(form: FormData): Promise<SaveResult> {
   return finish(error);
 }
 
-/** Its projects stay, without a client. */
+/** Its projects stay, without a client. Its invoices keep it from going. */
 export async function deleteClient(form: FormData): Promise<SaveResult> {
   const supabase = await createClient();
   const { error } = await supabase
     .from("clients")
     .delete()
     .eq("id", text(form, "id"));
+  if (error?.code === "23503")
+    return "Klien ini masih punya faktur. Hapus fakturnya dulu.";
   return finish(error);
+}
+
+/** The invoice functions and the lock on paid invoices explain themselves. */
+function finishInvoice(error: { code: string; message: string } | null) {
+  if (error?.code === "P0001") return error.message;
+  if (error?.code === "P0002") return "Faktur tidak ditemukan.";
+  return finish(error);
+}
+
+export async function saveInvoice(form: FormData): Promise<SaveResult> {
+  const client_id = text(form, "client_id");
+  const project_id = text(form, "project_id");
+  const number = text(form, "number");
+  const issued_on = text(form, "issued_on");
+  const due_on = text(form, "due_on");
+  const discount = text(form, "discount") || "0";
+  const tax_rate = text(form, "tax_rate") || "0";
+  const notes = text(form, "notes");
+  if (!UUID.test(client_id)) return "Pilih klien dari daftar.";
+  if (project_id && !UUID.test(project_id)) return "Pilih proyek dari daftar.";
+  if (!number) return "Nomor faktur wajib diisi.";
+  if (number.length > 30) return "Nomor faktur paling panjang 30 karakter.";
+  if (!isDate(issued_on)) return "Isi tanggal faktur dengan tanggal yang ada.";
+  if (!isDate(due_on)) return "Isi jatuh tempo dengan tanggal yang ada.";
+  if (due_on < issued_on)
+    return "Jatuh tempo tidak boleh sebelum tanggal faktur.";
+  const items = parseItems(form);
+  if (typeof items === "string") return items;
+  if (!/^\d{1,12}$/.test(discount))
+    return "Diskon diisi angka biasa tanpa titik, misalnya 250000.";
+  if (!/^\d{1,3}$/.test(tax_rate) || Number(tax_rate) > 100)
+    return "Pajak diisi persen bulat 0 sampai 100.";
+  if (notes.length > 1000) return "Catatan paling panjang 1000 karakter.";
+  const { subtotal, total } = invoiceTotals(
+    items,
+    Number(discount),
+    Number(tax_rate),
+  );
+  if (Number(discount) > subtotal)
+    return "Diskon tidak boleh lebih dari subtotal.";
+  if (total <= 0) return "Total faktur harus lebih dari 0.";
+  if (total > MAX_TOTAL) return "Total faktur paling besar Rp 999.999.999.999.";
+
+  const supabase = await createClient();
+  if (project_id) {
+    // A deleted project is left to the foreign key below.
+    const { data: project } = await supabase
+      .from("projects")
+      .select("client_id")
+      .eq("id", project_id)
+      .maybeSingle();
+    if (project && project.client_id !== client_id)
+      return "Proyek itu bukan milik klien ini.";
+  }
+  const { error } = await supabase.from("invoices").upsert({
+    id: rowId(form),
+    client_id,
+    project_id: project_id || null,
+    number,
+    issued_on,
+    due_on,
+    items,
+    discount: Number(discount),
+    tax_rate: Number(tax_rate),
+    notes: notes || null,
+    updated_at: new Date().toISOString(),
+  });
+  if (error?.code === "23505") return "Nomor faktur itu sudah dipakai.";
+  if (error?.code === "23503")
+    return "Klien atau proyek itu sudah dihapus. Muat ulang halaman.";
+  return finishInvoice(error);
+}
+
+/** Moves a draft to sent or back. Paid invoices stay as they are. */
+export async function setInvoiceSent(
+  id: string,
+  sent: boolean,
+): Promise<SaveResult> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("invoices")
+    .update({
+      status: sent ? "sent" : "draft",
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .neq("status", "paid")
+    .select("id");
+  if (!error && !data.length)
+    return "Faktur ini sudah lunas atau sudah dihapus. Muat ulang halaman.";
+  return finish(error);
+}
+
+/** Its income, if it was paid, stays in Keuangan. */
+export async function deleteInvoice(form: FormData): Promise<SaveResult> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("invoices")
+    .delete()
+    .eq("id", text(form, "id"));
+  return finish(error);
+}
+
+/** Records the total as income and marks the invoice paid, in one go. */
+export async function payInvoice(form: FormData): Promise<SaveResult> {
+  const paid_on = text(form, "paid_on");
+  if (!isDate(paid_on)) return "Isi tanggal bayar dengan tanggal yang ada.";
+  if (paid_on > toDateString(new Date()))
+    return "Tanggal bayar tidak boleh setelah hari ini.";
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("pay_invoice", {
+    target: text(form, "id"),
+    paid_date: paid_on,
+  });
+  return finishInvoice(error);
+}
+
+/** Deletes the income and sends the invoice back to sent. */
+export async function unpayInvoice(form: FormData): Promise<SaveResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("unpay_invoice", {
+    target: text(form, "id"),
+  });
+  return finishInvoice(error);
 }
 
 export async function saveAi(form: FormData): Promise<SaveResult> {
