@@ -1,4 +1,6 @@
 import type { Tables } from "./database.types.ts";
+import { formatDay, formatRelativeDay } from "./format.ts";
+import { BAD, GOOD } from "./project-status.ts";
 
 /** Same shape as the database's check on invoices.items. */
 export type InvoiceItem = {
@@ -26,6 +28,10 @@ export type Invoice = Pick<
   | "paid_on"
 > & { items: InvoiceItem[]; subtotal: number; total: number };
 
+/** The columns an Invoice is read from. */
+export const INVOICE_COLUMNS =
+  "id, client_id, project_id, number, issued_on, due_on, items, discount, tax_rate, notes, status, paid_on, subtotal, total";
+
 /** "overdue" is never stored: it is a sent invoice past its due date. */
 export type InvoiceState = "draft" | "sent" | "overdue" | "paid";
 
@@ -39,6 +45,33 @@ export function invoiceState(
   if (invoice.status === "paid") return "paid";
   if (invoice.status !== "sent") return "draft";
   return invoice.due_on < today ? "overdue" : "sent";
+}
+
+export const INVOICE_STATE: Record<
+  InvoiceState,
+  { label: string; className: string }
+> = {
+  draft: { label: "Draf", className: "bg-muted text-foreground" },
+  sent: { label: "Terkirim", className: "bg-muted text-foreground" },
+  overdue: { label: "Lewat jatuh tempo", className: BAD },
+  paid: { label: "Lunas", className: GOOD },
+};
+
+/** "Draf, jatuh tempo dalam 14 hari", "Lewat jatuh tempo 6 hari" or "Lunas, dibayar 17 Des". */
+export function invoiceStateLabel(
+  invoice: Pick<Invoice, "status" | "due_on" | "paid_on">,
+  today: string,
+) {
+  const state = invoiceState(invoice, today);
+  const { label } = INVOICE_STATE[state];
+  if (state === "overdue")
+    return `${label} ${(Date.parse(today) - Date.parse(invoice.due_on)) / 86_400_000} hari`;
+  if (state === "paid" && invoice.paid_on) {
+    const paid = invoice.paid_on;
+    const year = paid.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric";
+    return `${label}, dibayar ${formatDay(paid, { day: "numeric", month: "short", year })}`;
+  }
+  return `${label}, jatuh tempo ${formatRelativeDay(invoice.due_on, today).toLowerCase()}`;
 }
 
 /**
