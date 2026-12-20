@@ -154,4 +154,24 @@ join (values
 ) as p (person, amount, paid_ago) on p.person = d.person
 where u.email = 'demo@everwyn.test';
 
+insert into public.invoices (user_id, client_id, project_id, number, issued_on, due_on, items, tax_rate, notes, status, paid_on)
+select u.id, c.id, p.id, 'INV-' || to_char(current_date - i.issued_ago, 'YYYY') || '-' || i.seq,
+  current_date - i.issued_ago, current_date - i.issued_ago + 14, i.items::jsonb, i.tax_rate, i.notes,
+  i.status, current_date - i.paid_ago
+from auth.users u
+cross join (values
+  ('001', 'Budi Santoso', 'Aplikasi kasir', 40, '[{"description": "Desain antarmuka kasir", "quantity": 1, "unit_price": 2000000}, {"description": "Fitur laporan penjualan", "quantity": 2, "unit_price": 1250000}]', 11, null, 'paid', 3),
+  ('002', 'Budi Santoso', 'Landing page klien', 20, '[{"description": "Landing page", "quantity": 1, "unit_price": 3500000}]', 0, 'Pembayaran lewat transfer bank.', 'sent', null),
+  ('003', 'Toko Maju', 'Integrasi pembayaran', 0, '[{"description": "Integrasi gateway pembayaran", "quantity": 1, "unit_price": 6000000}, {"description": "Uji coba dan dokumentasi", "quantity": 8, "unit_price": 250000}]', 11, null, 'draft', null)
+) as i (seq, client, project, issued_ago, items, tax_rate, notes, status, paid_ago)
+join public.clients c on c.user_id = u.id and c.name = i.client
+join public.projects p on p.user_id = u.id and p.name = i.project
+where u.email = 'demo@everwyn.test';
+
+insert into public.transactions (user_id, type, amount, category, note, occurred_on, project_id, invoice_id)
+select i.user_id, 'income', i.total, 'Faktur', 'Faktur ' || i.number, i.paid_on, i.project_id, i.id
+from public.invoices i
+join auth.users u on u.id = i.user_id
+where u.email = 'demo@everwyn.test' and i.status = 'paid';
+
 insert into private.super_admin (user_id) select id from auth.users where email = 'demo@everwyn.test';

@@ -127,6 +127,32 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"invoices": {
+                  Row: {
+                    "client_id": string,"created_at": string,"discount": number,"due_on": string,"id": string,"issued_on": string,"items": NonNullable<Json>,"notes": string | null,"number": string,"paid_on": string | null,"project_id": string | null,"status": string,"subtotal": number | null,"tax_rate": number,"total": number | null,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_id": string,"created_at"?: string,"discount"?: number,"due_on": string,"id"?: string,"issued_on"?: string,"items": NonNullable<Json>,"notes"?: string | null,"number": string,"paid_on"?: string | null,"project_id"?: string | null,"status"?: string,"subtotal"?: never,"tax_rate"?: number,"total"?: never,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "client_id"?: string,"created_at"?: string,"discount"?: number,"due_on"?: string,"id"?: string,"issued_on"?: string,"items"?: NonNullable<Json>,"notes"?: string | null,"number"?: string,"paid_on"?: string | null,"project_id"?: string | null,"status"?: string,"subtotal"?: never,"tax_rate"?: number,"total"?: never,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "invoices_user_id_client_id_fkey"
+      columns: ["user_id","client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["user_id","id"]
+    },{
+      foreignKeyName: "invoices_user_id_project_id_fkey"
+      columns: ["user_id","project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["user_id","id"]
+    }
+                  ]
                 },"meeting_categories": {
                   Row: {
                     "color": string,"created_at": string,"id": string,"name": string,"user_id": string
@@ -223,14 +249,14 @@ isOneToOne: false
                   ]
                 },"transactions": {
                   Row: {
-                    "amount": number,"bill_id": string | null,"category": string | null,"created_at": string,"id": string,"note": string | null,"occurred_on": string,"project_id": string | null,"type": string,"user_id": string
+                    "amount": number,"bill_id": string | null,"category": string | null,"created_at": string,"id": string,"invoice_id": string | null,"note": string | null,"occurred_on": string,"project_id": string | null,"type": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"bill_id"?: string | null,"category"?: string | null,"created_at"?: string,"id"?: string,"note"?: string | null,"occurred_on": string,"project_id"?: string | null,"type": string,"user_id"?: string
+                    "amount": number,"bill_id"?: string | null,"category"?: string | null,"created_at"?: string,"id"?: string,"invoice_id"?: string | null,"note"?: string | null,"occurred_on": string,"project_id"?: string | null,"type": string,"user_id"?: string
                   }
                   Update: {
-                    "amount"?: number,"bill_id"?: string | null,"category"?: string | null,"created_at"?: string,"id"?: string,"note"?: string | null,"occurred_on"?: string,"project_id"?: string | null,"type"?: string,"user_id"?: string
+                    "amount"?: number,"bill_id"?: string | null,"category"?: string | null,"created_at"?: string,"id"?: string,"invoice_id"?: string | null,"note"?: string | null,"occurred_on"?: string,"project_id"?: string | null,"type"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -238,6 +264,12 @@ isOneToOne: false
       columns: ["user_id","bill_id"]
 isOneToOne: false
       referencedRelation: "bills"
+      referencedColumns: ["user_id","id"]
+    },{
+      foreignKeyName: "transactions_user_id_invoice_id_fkey"
+      columns: ["user_id","invoice_id"]
+isOneToOne: false
+      referencedRelation: "invoices"
       referencedColumns: ["user_id","id"]
     },{
       foreignKeyName: "transactions_user_id_project_id_fkey"
@@ -280,6 +312,15 @@ isOneToOne: false
               "category": string,"total": number
             }[]
                            },
+"invoice_items_valid":
+{ Args: { "items": Json }; Returns: boolean
+                           },
+"invoice_subtotal":
+{ Args: { "items": Json }; Returns: number
+                           },
+"invoice_total":
+{ Args: { "discount": number,"items": Json,"tax_rate": number }; Returns: number
+                           },
 "is_super_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -291,8 +332,14 @@ isOneToOne: false
 "pay_bill":
 { Args: { "paid_amount": number,"paid_on": string,"target": string }; Returns: string
                            },
+"pay_invoice":
+{ Args: { "paid_date": string,"target": string }; Returns: undefined
+                           },
 "set_user_blocked":
 { Args: { "blocked": boolean,"target": string }; Returns: undefined
+                           },
+"unpay_invoice":
+{ Args: { "target": string }; Returns: undefined
                            }
           }
           Enums: {
