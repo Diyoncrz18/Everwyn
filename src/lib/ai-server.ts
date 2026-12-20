@@ -13,6 +13,7 @@ import {
 
 import { AiError, errorMessage, guardReply, parseBaseUrl } from "@/lib/ai";
 import { createTools } from "@/lib/ai-tools";
+import type { Tables } from "@/lib/database.types";
 import { TIME_ZONE } from "@/lib/format";
 import { isPublicHost } from "@/lib/public-address";
 import { decrypt } from "@/lib/secret";
@@ -53,14 +54,23 @@ export const EXAMPLE_URL = allowHttp
 export const keyContext = (userId: string, baseUrl: string) =>
   `${userId} ${new URL(baseUrl).origin}`;
 
+export const AI_COLUMNS = "user_id, base_url, model, api_key";
+
 /** The signed-in user's connection, or why it cannot be used. */
 export async function loadAi(): Promise<{ ai: Ai } | { problem: string }> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("ai_settings")
-    .select("user_id, base_url, model, api_key")
+    .select(AI_COLUMNS)
     .maybeSingle();
   if (error) return { problem: `Gagal memuat pengaturan AI: ${error.message}` };
+  return aiFrom(data);
+}
+
+/** The connection a saved settings row describes, or why it cannot be used. */
+export function aiFrom(
+  data: Tables<"ai_settings"> | null,
+): { ai: Ai } | { problem: string } {
   if (!data) return { problem: "AI belum diatur." };
 
   // Checked again because users can write their row without the form.

@@ -18,6 +18,10 @@ export const parsePeriod = (value: unknown) =>
 export const cashflowStart = (today: string, period: number) =>
   addDays(today, 1 - 2 * period);
 
+/** First day of the period itself, without the period before it. */
+export const periodStart = (today: string, period: number) =>
+  addDays(today, 1 - period);
+
 export function summarizeCashflow(
   rows: DailyRow[],
   today: string,

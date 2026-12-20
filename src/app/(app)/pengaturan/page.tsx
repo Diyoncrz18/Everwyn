@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { AiSettings } from "@/components/ai-settings";
 import { DashboardCard } from "@/components/dashboard-card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { EXAMPLE_URL, listModels, loadAi } from "@/lib/ai-server";
+import { AI_COLUMNS, aiFrom, EXAMPLE_URL, listModels } from "@/lib/ai-server";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Pengaturan | Everwyn" };
@@ -26,9 +26,10 @@ async function Settings() {
 
   const { data, error } = await supabase
     .from("ai_settings")
-    .select("base_url, model, api_key")
+    .select(AI_COLUMNS)
     .maybeSingle();
   if (error) throw new Error(`Gagal memuat pengaturan: ${error.message}`);
+  const loaded = aiFrom(data);
 
   return (
     <div className="grid max-w-2xl gap-4">
@@ -50,22 +51,21 @@ async function Settings() {
           }
         />
         {/* Streamed in later, so the page does not wait for 9router. */}
-        <Suspense fallback={null}>
-          <ModelOptions />
-        </Suspense>
+        {"ai" in loaded && (
+          <Suspense fallback={null}>
+            {/* Only the model names reach this component, never the key. */}
+            <ModelOptions models={listModels(loaded.ai)} />
+          </Suspense>
+        )}
       </DashboardCard>
     </div>
   );
 }
 
-async function ModelOptions() {
-  const loaded = await loadAi();
-  if ("problem" in loaded) return null;
-
-  const models = await listModels(loaded.ai);
+async function ModelOptions({ models }: { models: Promise<string[]> }) {
   return (
     <datalist id="ai-models">
-      {models.map((model) => (
+      {(await models).map((model) => (
         <option key={model} value={model} />
       ))}
     </datalist>

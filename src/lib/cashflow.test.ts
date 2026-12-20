@@ -10,6 +10,8 @@ import {
   parseMonth,
   parsePeriod,
   percentChange,
+  periodStart,
+  PERIODS,
   segmentAt,
   summarizeCashflow,
   topCategories,
@@ -58,6 +60,16 @@ test("only offered periods are accepted from the URL", () => {
   assert.equal(parsePeriod("9999"), 30);
   assert.equal(parsePeriod(["7", "90"]), 30);
   assert.equal(parsePeriod(undefined), 30);
+});
+
+test("a period starts on the first of its days, the same day the summary starts", () => {
+  assert.equal(periodStart("2026-12-20", 7), "2026-12-14");
+  assert.equal(periodStart("2026-03-01", 30), "2026-01-31");
+  for (const period of PERIODS)
+    assert.equal(
+      periodStart("2026-03-01", period),
+      summarizeCashflow([], "2026-03-01", period).days[0].date,
+    );
 });
 
 test("groups every offered period into at most 10 bars without losing money", () => {

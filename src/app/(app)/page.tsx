@@ -28,6 +28,7 @@ import {
   cashflowStart,
   groupDays,
   parsePeriod,
+  periodStart,
   summarizeCashflow,
   topCategories,
 } from "@/lib/cashflow";
@@ -62,7 +63,7 @@ async function loadDashboard(period: number) {
 
   const now = new Date();
   const today = toDateString(now);
-  const [cashflow, meetings, projects, meetingCategories, clients] =
+  const [cashflow, meetings, projects, meetingCategories, clients, categories] =
     await Promise.all([
       supabase
         .from("daily_cashflow")
@@ -85,12 +86,11 @@ async function loadDashboard(period: number) {
         .select("id, name, color")
         .order("name"),
       supabase.from("clients").select("id, name").order("name"),
+      supabase.rpc("expense_by_category", {
+        from_date: periodStart(today, period),
+        to_date: today,
+      }),
     ]);
-  const summary = summarizeCashflow(cashflow.data ?? [], today, period);
-  const categories = await supabase.rpc("expense_by_category", {
-    from_date: summary.days[0].date,
-    to_date: today,
-  });
   const error =
     cashflow.error ??
     meetings.error ??
@@ -103,7 +103,7 @@ async function loadDashboard(period: number) {
   return {
     now,
     today,
-    ...summary,
+    ...summarizeCashflow(cashflow.data ?? [], today, period),
     categories: topCategories(categories.data ?? []),
     meetings: meetings.data ?? [],
     meetingCategories: meetingCategories.data ?? [],
