@@ -128,3 +128,20 @@
     @apply font-sans;
   }
 }
+/* Only the page's content prints, as on white paper, also from dark mode. */
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm;
+  }
+  html,
+  body,
+  [data-slot="sidebar-wrapper"],
+  [data-slot="sidebar-inset"] {
+    background: white;
+    color-scheme: light;
+  }
+  [data-slot="sidebar"] {
+    display: none;
+  }
+}
