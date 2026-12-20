@@ -1,5 +1,6 @@
 import { ChartPie, ChevronLeft, ChevronRight, ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
@@ -24,15 +25,19 @@ const SUGGESTION_MONTHS = 12;
 export default function BudgetsPage({ searchParams }: PageProps<"/anggaran">) {
   return (
     <Suspense fallback={<Skeleton className="h-[40rem] w-full" />}>
-      <Budgets searchParams={searchParams} />
+      {searchParams.then(({ bulan }) => (
+        <Budgets bulan={bulan} />
+      ))}
     </Suspense>
   );
 }
 
 async function Budgets({
-  searchParams,
-}: Pick<PageProps<"/anggaran">, "searchParams">) {
-  const { bulan } = await searchParams;
+  bulan,
+}: Awaited<PageProps<"/anggaran">["searchParams"]>) {
+  "use cache: private";
+  cacheLife("pengguna");
+
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth) redirect("/login");

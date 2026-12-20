@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -57,6 +58,8 @@ export async function authenticate(
     }
   }
 
+  // Pages of the account used before in this tab stay in the browser cache otherwise.
+  revalidatePath("/", "layout");
   redirect("/");
 }
 
@@ -74,5 +77,6 @@ async function googleIsOff() {
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut({ scope: "local" });
+  revalidatePath("/", "layout");
   redirect("/login");
 }

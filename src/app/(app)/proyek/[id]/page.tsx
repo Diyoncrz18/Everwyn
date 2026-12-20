@@ -1,5 +1,6 @@
 import { CalendarDays, ChevronLeft, Contact, ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
@@ -28,15 +29,19 @@ export const metadata: Metadata = { title: "Detail proyek | Everwyn" };
 export default function ProjectPage({ params }: PageProps<"/proyek/[id]">) {
   return (
     <Suspense fallback={<Skeleton className="h-[40rem] w-full" />}>
-      <ProjectDetail params={params} />
+      {params.then(({ id }) => (
+        <ProjectDetail id={id} />
+      ))}
     </Suspense>
   );
 }
 
 async function ProjectDetail({
-  params,
-}: Pick<PageProps<"/proyek/[id]">, "params">) {
-  const { id } = await params;
+  id,
+}: Awaited<PageProps<"/proyek/[id]">["params"]>) {
+  "use cache: private";
+  cacheLife("pengguna");
+
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth) redirect("/login");

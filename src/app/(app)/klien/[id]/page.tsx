@@ -1,5 +1,6 @@
 import { ChevronLeft, FolderKanban, Pencil, ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
@@ -23,15 +24,17 @@ export const metadata: Metadata = { title: "Detail klien | Everwyn" };
 export default function ClientPage({ params }: PageProps<"/klien/[id]">) {
   return (
     <Suspense fallback={<Skeleton className="h-[40rem] w-full" />}>
-      <ClientDetail params={params} />
+      {params.then(({ id }) => (
+        <ClientDetail id={id} />
+      ))}
     </Suspense>
   );
 }
 
-async function ClientDetail({
-  params,
-}: Pick<PageProps<"/klien/[id]">, "params">) {
-  const { id } = await params;
+async function ClientDetail({ id }: { id: string }) {
+  "use cache: private";
+  cacheLife("pengguna");
+
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth) redirect("/login");
@@ -78,7 +81,9 @@ async function ClientDetail({
   const allProjects = projectRows.data ?? [];
   const projects = allProjects.filter((row) => row.client_id === id);
   const ids = new Set(projects.map((row) => row.id));
-  const own = (totals.data ?? []).filter((row) => ids.has(row.project_id ?? ""));
+  const own = (totals.data ?? []).filter((row) =>
+    ids.has(row.project_id ?? ""),
+  );
   const sum = (key: "income" | "expense") =>
     own.reduce((total, row) => total + (row[key] ?? 0), 0);
   const balances = new Map(

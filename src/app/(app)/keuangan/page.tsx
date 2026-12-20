@@ -11,6 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
@@ -58,15 +59,20 @@ const nameMonth = (
 export default function FinancePage({ searchParams }: PageProps<"/keuangan">) {
   return (
     <Suspense fallback={<Skeleton className="h-[60rem] w-full" />}>
-      <Finance searchParams={searchParams} />
+      {searchParams.then(({ bulan, jenis }) => (
+        <Finance bulan={bulan} jenis={jenis} />
+      ))}
     </Suspense>
   );
 }
 
 async function Finance({
-  searchParams,
-}: Pick<PageProps<"/keuangan">, "searchParams">) {
-  const { bulan, jenis } = await searchParams;
+  bulan,
+  jenis,
+}: Awaited<PageProps<"/keuangan">["searchParams"]>) {
+  "use cache: private";
+  cacheLife("pengguna");
+
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth) redirect("/login");

@@ -1,5 +1,6 @@
 import { HandCoins } from "lucide-react";
 import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
@@ -28,15 +29,19 @@ export default function DebtsPage({
 }: PageProps<"/utang-piutang">) {
   return (
     <Suspense fallback={<Skeleton className="h-[40rem] w-full" />}>
-      <Debts searchParams={searchParams} />
+      {searchParams.then(({ tab }) => (
+        <Debts tab={tab} />
+      ))}
     </Suspense>
   );
 }
 
 async function Debts({
-  searchParams,
-}: Pick<PageProps<"/utang-piutang">, "searchParams">) {
-  const { tab } = await searchParams;
+  tab,
+}: Awaited<PageProps<"/utang-piutang">["searchParams"]>) {
+  "use cache: private";
+  cacheLife("pengguna");
+
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth) redirect("/login");

@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -46,15 +47,21 @@ type UrlFor = (view: View, date: string) => string;
 export default function SchedulePage({ searchParams }: PageProps<"/jadwal">) {
   return (
     <Suspense fallback={<Skeleton className="h-[50rem] w-full" />}>
-      <Schedule searchParams={searchParams} />
+      {searchParams.then(({ tampilan, tanggal, kategori }) => (
+        <Schedule tampilan={tampilan} tanggal={tanggal} kategori={kategori} />
+      ))}
     </Suspense>
   );
 }
 
 async function Schedule({
-  searchParams,
-}: Pick<PageProps<"/jadwal">, "searchParams">) {
-  const { tampilan, tanggal, kategori } = await searchParams;
+  tampilan,
+  tanggal,
+  kategori,
+}: Awaited<PageProps<"/jadwal">["searchParams"]>) {
+  "use cache: private";
+  cacheLife("pengguna");
+
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth) redirect("/login");

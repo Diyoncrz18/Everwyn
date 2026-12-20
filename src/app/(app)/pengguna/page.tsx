@@ -1,5 +1,6 @@
 import { Users } from "lucide-react";
 import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -16,15 +17,19 @@ export const metadata: Metadata = { title: "Pengguna | Everwyn" };
 export default function UsersPage({ searchParams }: PageProps<"/pengguna">) {
   return (
     <Suspense fallback={<Skeleton className="h-[40rem] w-full" />}>
-      <AllUsers searchParams={searchParams} />
+      {searchParams.then(({ status }) => (
+        <AllUsers status={status} />
+      ))}
     </Suspense>
   );
 }
 
 async function AllUsers({
-  searchParams,
-}: Pick<PageProps<"/pengguna">, "searchParams">) {
-  const { status } = await searchParams;
+  status,
+}: Awaited<PageProps<"/pengguna">["searchParams"]>) {
+  "use cache: private";
+  cacheLife("pengguna");
+
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth) redirect("/login");

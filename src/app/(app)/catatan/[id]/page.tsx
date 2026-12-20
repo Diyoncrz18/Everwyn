@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -17,13 +18,17 @@ export const metadata: Metadata = { title: "Isi kotak | Everwyn" };
 export default function NoteBoxPage({ params }: PageProps<"/catatan/[id]">) {
   return (
     <Suspense fallback={<Skeleton className="h-[40rem] w-full" />}>
-      <Board params={params} />
+      {params.then(({ id }) => (
+        <Board id={id} />
+      ))}
     </Suspense>
   );
 }
 
-async function Board({ params }: Pick<PageProps<"/catatan/[id]">, "params">) {
-  const { id } = await params;
+async function Board({ id }: Awaited<PageProps<"/catatan/[id]">["params"]>) {
+  "use cache: private";
+  cacheLife("pengguna");
+
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth) redirect("/login");

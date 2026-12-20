@@ -1,5 +1,6 @@
 import { FolderKanban } from "lucide-react";
 import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -17,15 +18,19 @@ export const metadata: Metadata = { title: "Proyek | Everwyn" };
 export default function ProjectsPage({ searchParams }: PageProps<"/proyek">) {
   return (
     <Suspense fallback={<Skeleton className="h-[40rem] w-full" />}>
-      <Projects searchParams={searchParams} />
+      {searchParams.then(({ status }) => (
+        <Projects status={status} />
+      ))}
     </Suspense>
   );
 }
 
 async function Projects({
-  searchParams,
-}: Pick<PageProps<"/proyek">, "searchParams">) {
-  const { status } = await searchParams;
+  status,
+}: Awaited<PageProps<"/proyek">["searchParams"]>) {
+  "use cache: private";
+  cacheLife("pengguna");
+
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth) redirect("/login");

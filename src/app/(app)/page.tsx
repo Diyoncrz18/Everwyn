@@ -7,6 +7,7 @@ import {
   TrendingUp,
   type LucideIcon,
 } from "lucide-react";
+import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
@@ -51,7 +52,9 @@ const PROJECT_LIMIT = 5;
 export default function DashboardPage({ searchParams }: PageProps<"/">) {
   return (
     <Suspense fallback={<Skeleton className="h-[60rem] w-full" />}>
-      <Dashboard searchParams={searchParams} />
+      {searchParams.then(({ periode }) => (
+        <Dashboard period={parsePeriod(periode)} />
+      ))}
     </Suspense>
   );
 }
@@ -112,10 +115,10 @@ async function loadDashboard(period: number) {
   };
 }
 
-async function Dashboard({
-  searchParams,
-}: Pick<PageProps<"/">, "searchParams">) {
-  const period = parsePeriod((await searchParams).periode);
+async function Dashboard({ period }: { period: number }) {
+  "use cache: private";
+  cacheLife("pengguna");
+
   const {
     now,
     today,
