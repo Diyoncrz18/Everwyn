@@ -1,5 +1,6 @@
 import { Receipt } from "lucide-react";
 import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
@@ -20,15 +21,19 @@ export const metadata: Metadata = { title: "Tagihan | Everwyn" };
 export default function BillsPage({ searchParams }: PageProps<"/tagihan">) {
   return (
     <Suspense fallback={<Skeleton className="h-[40rem] w-full" />}>
-      <Bills searchParams={searchParams} />
+      {searchParams.then(({ status }) => (
+        <Bills status={status} />
+      ))}
     </Suspense>
   );
 }
 
 async function Bills({
-  searchParams,
-}: Pick<PageProps<"/tagihan">, "searchParams">) {
-  const { status } = await searchParams;
+  status,
+}: Awaited<PageProps<"/tagihan">["searchParams"]>) {
+  "use cache: private";
+  cacheLife("pengguna");
+
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth) redirect("/login");

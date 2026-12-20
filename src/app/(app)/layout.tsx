@@ -1,3 +1,4 @@
+import { cacheLife } from "next/cache";
 import { Suspense } from "react";
 
 import { AppSidebar } from "@/components/app-sidebar";
@@ -34,6 +35,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 }
 
 async function AccountMenu() {
+  "use cache: private";
+  cacheLife("pengguna");
+
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (!data) return null;

@@ -1,5 +1,6 @@
 import { Gem } from "lucide-react";
 import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
@@ -27,15 +28,17 @@ const EMPTY: Record<string, string> = {
 export default function AssetsPage({ searchParams }: PageProps<"/aset">) {
   return (
     <Suspense fallback={<Skeleton className="h-[40rem] w-full" />}>
-      <Assets searchParams={searchParams} />
+      {searchParams.then(({ status }) => (
+        <Assets status={status} />
+      ))}
     </Suspense>
   );
 }
 
-async function Assets({
-  searchParams,
-}: Pick<PageProps<"/aset">, "searchParams">) {
-  const { status } = await searchParams;
+async function Assets({ status }: Awaited<PageProps<"/aset">["searchParams"]>) {
+  "use cache: private";
+  cacheLife("pengguna");
+
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth) redirect("/login");

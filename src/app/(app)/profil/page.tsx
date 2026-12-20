@@ -1,5 +1,6 @@
 import { KeyRound } from "lucide-react";
 import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -24,6 +25,9 @@ export default function ProfilePage() {
 }
 
 async function Profile() {
+  "use cache: private";
+  cacheLife("pengguna");
+
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   if (!data.user) redirect("/login");
