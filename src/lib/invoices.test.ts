@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   type Invoice,
   invoiceState,
+  invoiceStateLabel,
   invoiceSummary,
   invoiceTotals,
   nextInvoiceNumber,
@@ -115,10 +116,11 @@ test("parseItems needs at least one item", () => {
 });
 
 test("parseItems takes at most 50 items", () => {
-  const rows = Array.from(
-    { length: 51 },
-    (): [string, string, string] => ["Jasa", "1", "1000"],
-  );
+  const rows = Array.from({ length: 51 }, (): [string, string, string] => [
+    "Jasa",
+    "1",
+    "1000",
+  ]);
   assert.equal(parseItems(form(rows)), "Paling banyak 50 item.");
   assert.equal((parseItems(form(rows.slice(1))) as unknown[]).length, 50);
 });
@@ -197,5 +199,46 @@ test("the summary counts sent invoices as unpaid, overdue ones too, and drafts a
       paidThisMonthCount: 1,
       drafts: 1,
     },
+  );
+});
+
+test("the state label tells drafts and sent invoices when they fall due", () => {
+  assert.equal(
+    invoiceStateLabel(
+      { status: "draft", due_on: "2027-02-03", paid_on: null },
+      today,
+    ),
+    "Draf, jatuh tempo dalam 14 hari",
+  );
+  assert.equal(
+    invoiceStateLabel({ status: "sent", due_on: today, paid_on: null }, today),
+    "Terkirim, jatuh tempo hari ini",
+  );
+});
+
+test("the state label counts the days an invoice is overdue", () => {
+  assert.equal(
+    invoiceStateLabel(
+      { status: "sent", due_on: "2027-01-14", paid_on: null },
+      today,
+    ),
+    "Lewat jatuh tempo 6 hari",
+  );
+});
+
+test("the state label gives the day paid, with the year only when it differs", () => {
+  assert.equal(
+    invoiceStateLabel(
+      { status: "paid", due_on: "2027-01-01", paid_on: "2027-01-17" },
+      today,
+    ),
+    "Lunas, dibayar 17 Jan",
+  );
+  assert.equal(
+    invoiceStateLabel(
+      { status: "paid", due_on: "2026-12-01", paid_on: "2026-12-31" },
+      today,
+    ),
+    "Lunas, dibayar 31 Des 2026",
   );
 });
