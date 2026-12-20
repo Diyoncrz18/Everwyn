@@ -10,6 +10,7 @@ import { toDateString } from "@/lib/format";
 import { withPreview } from "@/lib/link-preview-server";
 import { BOX_COLUMNS, NO_BOX, NOTE_COLUMNS, toNote } from "@/lib/notes";
 import { createClient } from "@/lib/supabase/server";
+import { UUID } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Isi kotak | Everwyn" };
 
@@ -27,20 +28,21 @@ async function Board({ params }: Pick<PageProps<"/catatan/[id]">, "params">) {
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth) redirect("/login");
 
-  const boxes = await supabase
-    .from("note_boxes")
-    .select(BOX_COLUMNS)
-    .order("name");
+  // Postgres rejects an id that is not a UUID, which would fail the notes query.
+  if (id !== NO_BOX && !UUID.test(id)) return <NotFound />;
+
+  // shortcut: the API returns at most 1000 rows, add paging before a box has more notes
+  const query = supabase.from("notes").select(NOTE_COLUMNS);
+  const [boxes, notes] = await Promise.all([
+    supabase.from("note_boxes").select(BOX_COLUMNS).order("name"),
+    (id === NO_BOX ? query.is("box_id", null) : query.eq("box_id", id))
+      .order("pinned", { ascending: false })
+      .order("updated_at", { ascending: false }),
+  ]);
   if (boxes.error)
     throw new Error(`Gagal memuat kotak: ${boxes.error.message}`);
   const box = boxes.data.find((row) => row.id === id);
   if (!box && id !== NO_BOX) return <NotFound />;
-
-  // shortcut: the API returns at most 1000 rows, add paging before a box has more notes
-  const query = supabase.from("notes").select(NOTE_COLUMNS);
-  const notes = await (box ? query.eq("box_id", id) : query.is("box_id", null))
-    .order("pinned", { ascending: false })
-    .order("updated_at", { ascending: false });
   if (notes.error)
     throw new Error(`Gagal memuat catatan: ${notes.error.message}`);
 
