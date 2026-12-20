@@ -18,8 +18,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <SidebarProvider>
       <AppSidebar />
-      <SidebarInset className="min-w-0 border">
-        <header className="sticky top-0 z-10 flex h-14 items-center justify-between rounded-t-xl border-b bg-background px-2">
+      <SidebarInset className="min-w-0 border print:m-0 print:rounded-none print:border-0 print:shadow-none">
+        <header className="sticky top-0 z-10 flex h-14 items-center justify-between rounded-t-xl border-b bg-background px-2 print:hidden">
           <SidebarTrigger />
           <div className="flex items-center gap-2">
             <ThemeToggle />
@@ -28,7 +28,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             </Suspense>
           </div>
         </header>
-        <div className="mx-auto w-full max-w-7xl p-4">{children}</div>
+        <div className="mx-auto w-full max-w-7xl p-4 print:max-w-none print:p-0">
+          {children}
+        </div>
       </SidebarInset>
     </SidebarProvider>
   );
