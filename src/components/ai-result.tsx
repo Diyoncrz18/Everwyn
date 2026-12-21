@@ -3,6 +3,7 @@ import {
   CalendarDays,
   ChartPie,
   Contact,
+  FileText,
   FolderKanban,
   Gem,
   HandCoins,
@@ -31,6 +32,7 @@ import { dueLabel } from "@/lib/bills";
 import { BUDGET_STATUS } from "@/lib/budgets";
 import { debtDueLabel, debtTitle } from "@/lib/debts";
 import { formatDay, formatRupiah, formatTimes } from "@/lib/format";
+import { invoiceStateLabel } from "@/lib/invoices";
 import { NO_BOX } from "@/lib/notes";
 import { PROJECT_STATUS } from "@/lib/project-status";
 import { cn } from "@/lib/utils";
@@ -46,6 +48,7 @@ const TASKS: Record<string, string> = {
   "tool-readBills": "Membaca tagihan",
   "tool-readDebts": "Membaca utang piutang",
   "tool-readClients": "Membaca klien",
+  "tool-readInvoices": "Membaca faktur",
   "tool-searchNotes": "Membaca catatan",
   "tool-addTransaction": "Menyiapkan transaksi",
   "tool-addMeeting": "Menyiapkan meeting",
@@ -331,6 +334,43 @@ export function AiResult({
               ]
                 .filter(Boolean)
                 .join(", "),
+            }))}
+          />
+        </Result>
+      );
+    }
+    case "tool-readInvoices": {
+      const { today, summary, invoices } = part.output;
+      return (
+        <Result icon={FileText} title="Faktur" href="/faktur">
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3">
+            {[
+              { label: "Belum dibayar", value: summary.unpaid },
+              { label: "Lunas bulan ini", value: summary.paidThisMonth },
+            ].map(({ label, value }) => (
+              <div key={label}>
+                <dt className="text-xs text-muted-foreground">{label}</dt>
+                <dd className="text-base font-semibold">
+                  {formatRupiah(value)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <Rows
+            empty="Belum ada faktur."
+            rows={invoices.map((invoice) => ({
+              key: invoice.id,
+              label: `${invoice.number} · ${invoice.client}`,
+              href: `/faktur/${invoice.id}`,
+              // The tool names overdue as its own status; the label works it out again from sent.
+              detail: `${formatRupiah(invoice.total)}, ${invoiceStateLabel(
+                {
+                  ...invoice,
+                  status:
+                    invoice.status === "overdue" ? "sent" : invoice.status,
+                },
+                today,
+              )}`,
             }))}
           />
         </Result>
