@@ -136,6 +136,7 @@ export function PayInvoice({
       disablePointerDismissal
     >
       <input type="hidden" name="id" value={invoice.id} />
+      <input type="hidden" name="total" value={invoice.total} />
       <p className="min-w-0 wrap-anywhere text-muted-foreground">
         {invoice.number}, total {formatRupiah(invoice.total)}. Dicatat sebagai
         pemasukan kategori Faktur di Keuangan.
