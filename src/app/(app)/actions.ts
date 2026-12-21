@@ -17,7 +17,7 @@ import { BILL_REPEAT, dueDayFor, isDate } from "@/lib/bills";
 import { categoryKey, parseAmount } from "@/lib/budgets";
 import { isEmail, isPhone } from "@/lib/clients";
 import { DEBT_KIND } from "@/lib/debts";
-import { TIME_ZONE, toDateString } from "@/lib/format";
+import { formatRupiah, TIME_ZONE, toDateString } from "@/lib/format";
 import { parseRepo } from "@/lib/github";
 import { invoiceTotals, MAX_TOTAL, parseItems } from "@/lib/invoices";
 import { parseTags } from "@/lib/notes";
@@ -541,10 +541,14 @@ export async function deleteClient(form: FormData): Promise<SaveResult> {
   return finish(error);
 }
 
-/** The invoice functions and the lock on paid invoices explain themselves. */
+/**
+ * The invoice functions and the lock on paid invoices explain themselves. The
+ * page offers only what they allow, so a refusal means it shows an old state.
+ */
 function finishInvoice(error: { code: string; message: string } | null) {
-  if (error?.code === "P0001") return error.message;
-  if (error?.code === "P0002") return "Faktur tidak ditemukan.";
+  if (error?.code === "P0001") return `${error.message} Muat ulang halaman.`;
+  if (error?.code === "P0002")
+    return "Faktur tidak ditemukan. Muat ulang halaman.";
   return finish(error);
 }
 
@@ -649,9 +653,22 @@ export async function payInvoice(form: FormData): Promise<SaveResult> {
   if (paid_on > toDateString(new Date()))
     return "Tanggal bayar tidak boleh setelah hari ini.";
 
+  const id = text(form, "id");
   const supabase = await createClient();
+  // A page left open while the invoice was changed elsewhere shows the old total.
+  const { data: invoice } = await supabase
+    .from("invoices")
+    .select("total")
+    .eq("id", id)
+    .maybeSingle();
+  if (invoice?.total != null && invoice.total !== Number(text(form, "total"))) {
+    // The invoice stays unpaid, so the open dialog survives and shows the new total.
+    revalidatePath("/", "layout");
+    return `Total faktur ini sudah berubah menjadi ${formatRupiah(invoice.total)}. Periksa lagi, lalu simpan.`;
+  }
+
   const { error } = await supabase.rpc("pay_invoice", {
-    target: text(form, "id"),
+    target: id,
     paid_date: paid_on,
   });
   return finishInvoice(error);
