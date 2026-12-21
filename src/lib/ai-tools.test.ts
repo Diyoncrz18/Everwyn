@@ -674,3 +674,96 @@ test("names the client of each project", async () => {
     ],
   );
 });
+
+const invoice = (number: string, changes: object) => ({
+  id: number,
+  client_id: "c1",
+  project_id: "p1",
+  number,
+  issued_on: addDays(today, -20),
+  due_on: addDays(today, 10),
+  items: [{ description: "Desain", quantity: 2, unit_price: 1_500_000 }],
+  discount: 0,
+  tax_rate: 0,
+  notes: "Rekening BCA 123",
+  status: "sent",
+  paid_on: null,
+  subtotal: 3_000_000,
+  total: 3_000_000,
+  clients: { name: "Budi Santoso" },
+  projects: { name: "Aplikasi kasir" },
+  ...changes,
+});
+
+test("reads the invoices, unpaid ones first by due date, with their state and totals", async () => {
+  const { readInvoices } = tables({
+    // In the order the database gives them: by due date.
+    invoices: [
+      invoice("INV-2", {
+        due_on: addDays(today, -6),
+        projects: null,
+        project_id: null,
+      }),
+      invoice("INV-5", { due_on: addDays(today, 3) }),
+      invoice("INV-1", { status: "paid", paid_on: addDays(today, -40) }),
+      invoice("INV-3", { status: "paid", paid_on: today, total: 4_995_000 }),
+      invoice("INV-4", {
+        status: "draft",
+        due_on: addDays(today, 14),
+        clients: { name: "Toko Maju" },
+      }),
+    ],
+  });
+  const result = (await readInvoices.execute!({}, call)) as {
+    today: string;
+    summary: object;
+    invoices: Record<string, unknown>[];
+  };
+  assert.equal(result.today, today);
+  assert.deepEqual(
+    result.invoices.map(({ number, status, client, project }) => [
+      number,
+      status,
+      client,
+      project,
+    ]),
+    [
+      ["INV-2", "overdue", "Budi Santoso", null],
+      ["INV-5", "sent", "Budi Santoso", "Aplikasi kasir"],
+      ["INV-4", "draft", "Toko Maju", "Aplikasi kasir"],
+      ["INV-3", "paid", "Budi Santoso", "Aplikasi kasir"],
+      ["INV-1", "paid", "Budi Santoso", "Aplikasi kasir"],
+    ],
+  );
+  assert.deepEqual(result.invoices[1], {
+    id: "INV-5",
+    number: "INV-5",
+    client: "Budi Santoso",
+    project: "Aplikasi kasir",
+    issued_on: addDays(today, -20),
+    due_on: addDays(today, 3),
+    status: "sent",
+    paid_on: null,
+    items: [{ description: "Desain", quantity: 2, unit_price: 1_500_000 }],
+    subtotal: 3_000_000,
+    discount: 0,
+    tax_rate: 0,
+    total: 3_000_000,
+  });
+  assert.deepEqual(result.summary, {
+    unpaid: 6_000_000,
+    unpaidCount: 2,
+    overdueCount: 1,
+    paidThisMonth: 4_995_000,
+    paidThisMonthCount: 1,
+    drafts: 1,
+  });
+});
+
+test("says when the invoices cannot be read", async () => {
+  const { readInvoices } = tables({ invoices: null });
+  await assert.rejects(
+    async () => readInvoices.execute!({}, call),
+    /tidak terbaca/,
+  );
+});

@@ -18,6 +18,12 @@ import {
   withBalance,
 } from "./debts.ts";
 import { midnight, toDateString, toLocal } from "./format.ts";
+import {
+  INVOICE_COLUMNS,
+  type Invoice,
+  invoiceState,
+  invoiceSummary,
+} from "./invoices.ts";
 import { matches, parseTags } from "./notes.ts";
 import { isLate } from "./project-status.ts";
 
@@ -431,6 +437,51 @@ export const createTools = (supabase: SupabaseClient<Database>) => ({
             .filter((project) => project.client_id === client.id)
             .map(({ name, status }) => ({ name, status })),
           income: stats.get(client.id)?.income ?? 0,
+        })),
+      };
+    },
+  }),
+
+  readInvoices: tool({
+    description:
+      "Membaca semua faktur yang pengguna buat untuk kliennya: nomor (number), klien (client), proyek (project, kosong kalau tanpa proyek), tanggal faktur (issued_on), jatuh tempo (due_on), tanggal bayar (paid_on), item (description, quantity, unit_price), subtotal, diskon (discount), pajak (tax_rate, persen dari subtotal setelah diskon), dan total. status: draft draf belum dikirim, sent terkirim, overdue lewat jatuh tempo (terkirim dan due_on sebelum today), paid lunas. Yang belum lunas didahulukan, urut jatuh tempo, lalu yang lunas, terbaru dulu. summary: unpaid dan unpaidCount (faktur terkirim yang belum dibayar, termasuk yang lewat jatuh tempo), overdueCount, paidThisMonth dan paidThisMonthCount (lunas bulan ini), drafts (jumlah draf). Faktur lunas tercatat sebagai pemasukan kategori Faktur di Keuangan. Nilainya rupiah.",
+    inputSchema: z.object({}),
+    async execute() {
+      const today = toDateString(new Date());
+      const { data, error } = await supabase
+        .from("invoices")
+        .select(`${INVOICE_COLUMNS}, clients(name), projects(name)`)
+        .order("due_on");
+      if (error) throw new Error(error.message);
+
+      // The database checks items and computes the totals, so they are never null.
+      const rows = (data ?? []) as (Invoice & {
+        clients: { name: string };
+        projects: { name: string } | null;
+      })[];
+      return {
+        today,
+        summary: invoiceSummary(rows, today),
+        // The card only shows the first few, so unpaid invoices go first.
+        invoices: [
+          ...rows.filter((row) => row.status !== "paid"),
+          ...rows
+            .filter((row) => row.status === "paid")
+            .sort((a, b) => (b.paid_on ?? "").localeCompare(a.paid_on ?? "")),
+        ].map((row) => ({
+          id: row.id,
+          number: row.number,
+          client: row.clients.name,
+          project: row.projects?.name ?? null,
+          issued_on: row.issued_on,
+          due_on: row.due_on,
+          status: invoiceState(row, today),
+          paid_on: row.paid_on,
+          items: row.items,
+          subtotal: row.subtotal,
+          discount: row.discount,
+          tax_rate: row.tax_rate,
+          total: row.total,
         })),
       };
     },
